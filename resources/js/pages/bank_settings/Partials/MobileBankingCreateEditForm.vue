@@ -1,0 +1,107 @@
+<script setup lang="ts">
+import { useForm } from '@inertiajs/vue3'
+import { watch } from 'vue'
+
+const emit = defineEmits(['success', 'close'])
+
+const props = defineProps({
+    bank: {
+        type: Object,
+        default: null
+    },
+    isEdit: {
+        type: Boolean,
+        default: false
+    },
+})
+
+const form = useForm({
+    bank_name: '',
+    status: 1,
+})
+
+watch(
+    () => props.bank,
+    (bank) => {
+        if (bank) {
+            form.bank_name = bank.bank_name
+            form.status = bank.status
+        } else {
+            form.reset()
+        }
+    },
+    { immediate: true }
+)
+
+function submit() {
+    if (props.isEdit) {
+        form.put(`/mobile-bank/update/${props.bank.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                emit('success')   // parent reload করবে
+                emit('close')     // modal hide করবে
+                form.reset()
+            }
+        })
+    } else {
+        form.post('/mobile-bank/store', {
+            preserveScroll: true,
+            onSuccess: () => {
+                emit('success')   // parent reload করবে
+                emit('close')     // modal hide করবে
+                form.reset()
+            }
+        })
+    }
+}
+
+function closeModal() {
+  emit('close') // parent modal বন্ধ করবে
+}
+</script>
+
+<template>
+  <form @submit.prevent="submit" class="space-y-4">
+
+    <div>
+      <label class="text-indigo-900 font-medium">Mobile Banking Name <span class="text-red-500">*</span></label>
+      <input
+        v-model="form.bank_name"
+        type="text"
+        placeholder="Enter mobile banking name"
+        required
+        class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
+      />
+    </div> 
+
+    <!-- Status -->
+    <div>
+      <label class="text-indigo-900 font-medium">Status</label>
+      <select
+        v-model="form.status"
+        class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500"
+      >
+        <option value="">Select Status</option>
+        <option value="1">Active</option>
+        <option value="0">Inactive</option>
+      </select>
+    </div>
+
+    <div class="flex justify-end gap-2">
+      <button
+        type="submit"
+        class="rounded-lg bg-blue-900 px-4 py-2 text-white"
+        :disabled="form.processing"
+      >
+       {{ isEdit ? 'Update' : 'Save' }}
+      </button>
+      <button
+        type="button"
+        @click="closeModal"
+        class="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-100"
+      >
+        Cancel
+      </button>
+    </div>
+  </form>
+</template>

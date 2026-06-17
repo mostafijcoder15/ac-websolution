@@ -1,0 +1,694 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Inertia\Response;
+use Inertia\Inertia;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use App\Models\PurchaseVoucher;
+use App\Models\PurchaseDetail;
+use App\Models\ServiceCategory;
+use App\Models\Service;
+use App\Models\Vendor;
+use App\Models\Bank;
+use App\Models\BankBranch;
+use App\Models\ChartOfAccount;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryDetail;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+
+
+class PurchaseVoucherController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
+    {
+        $vouchers = PurchaseVoucher::query()
+            ->with([
+                'vendor:id,name,country_id',
+                'vendor.country:id,name',
+                'bank:id,bank_name',
+                'branch:id,name,account_holder_type,account_type,bank_account_no'
+                ])
+            ->withCount('purchaseDetails')
+            ->latest('id')
+            ->paginate(10);
+
+        return Inertia::render('purchase/PurchaseVoucherList', [
+            'vouchers'=> $vouchers
+        ]);
+    }
+
+    private function generatePurchaseNo()
+    {
+        $today = Carbon::now();
+
+        $lastId = PurchaseVoucher::max('id') ?? 0;
+        $serial = $lastId + 1;
+
+        return 'PN'
+            . $today->format('y')   // 26
+            . $today->format('m')   // 01
+            . $today->format('d')   // 18
+            . str_pad($serial, 3, '0', STR_PAD_LEFT);
+    }
+
+
+    private function generateJournalNo()
+    {
+        $lastVoucher = JournalEntry::orderBy('voucher_no','desc')->value('voucher_no');
+
+        if ($lastVoucher) {
+
+            $lastNumber = (int) substr($lastVoucher, -4);
+            $newNumber  = $lastNumber + 1;
+
+        } else {
+
+            $newNumber = 1;
+        }
+
+        return 'JV-' . date('Y') . '-' . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+    }
+
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        $serviceCat = ServiceCategory::select('id','name')->orderBy('name', 'asc')->get();
+
+        $services   = $services   = Service::select(
+            'id','name','service_type','billing_cycle','category_id'
+        )->get();
+
+        $vendors    = Vendor::select('id','name')->orderBy('name', 'asc')->get();
+
+        $banks = Bank::select('id','bank_name')
+            ->where('bank_type','bank')
+            ->where('status', 1)
+            ->orderBy('bank_name','ASC')
+            ->get();
+
+        $branches = BankBranch::select(
+                'id',
+                'name',
+                'bank_id',
+                'bank_account_no',
+                'account_holder_type',
+                'account_type'
+            )
+            ->where('branch_type', 'branch')
+            ->where('status', 1)
+            ->orderBy('name','ASC')
+            ->get();
+
+        $mobileBanking = Bank::select('id','bank_name')
+            ->where('bank_type','mobile_banking')
+            ->where('status', 1)
+            ->orderBy('bank_name','ASC')
+            ->get();
+
+        $mobileAccount = BankBranch::select('id', 'bank_id', 'bank_account_no','account_type')
+            ->where('branch_type', 'mobile')
+            ->where('status', 1)
+            ->orderBy('name','ASC')
+            ->get();
+
+        $accounts = ChartOfAccount::where('is_active', 1)
+            ->orderBy('account_code')
+            ->get([
+                'id',
+                'account_code',
+                'account_name',
+                'account_type',
+                'parent_id'
+            ]);
+
+
+        return Inertia::render('purchase/CreatePurchase',[
+            'purchase_no' => $this->generatePurchaseNo(),
+            'serviceCat' => $serviceCat,
+            'services' => $services,
+            'vendors' => $vendors,
+            'banks'=> $banks,
+            'branches'=> $branches,
+            'mobileBanking'=> $mobileBanking,
+            'mobileAccount'=> $mobileAccount,
+            'accounts'=> $accounts,
+        ]);
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'voucher_no'   => 'required|string|max:50|unique:purchase_vouchers,voucher_no',
+            'item_type' => 'required|string|max:30',
+            'vendor_id'    => 'required|exists:vendors,id',
+            'voucher_date' => 'required|date_format:d-m-Y',
+            'status'       => ['required', Rule::in(['pending', 'paid', 'partial'])],
+            'payment_type' => 'required|string|max:30',
+            'bank_id' => 'nullable|required_if:payment_type,Card,Bank Deposit,Cheque',
+            'branch_id' => 'nullable|required_with:bank_id',
+            'account_no' => 'nullable|required_with:branch_id',
+
+            'mobile_bank_id' => 'nullable|required_if:payment_type,Mobile Banking',
+            'mobile_account_id' => 'nullable|required_with:mobile_bank_id',
+            'mobile_account_no' => 'nullable|required_with:mobile_account_id',
+
+            'remarks'      => 'nullable|string|max:255',
+
+            'currency'      => ['required', Rule::in(['BDT', 'USD'])],
+            'exchange_rate' => 'nullable|required_if:currency,USD|numeric|min:0.0001',
+
+            'total_amount' => 'required|numeric|min:0',
+
+            'items'              => 'required|array|min:1',
+            'items.*.service_id' => 'required|exists:services,id',
+            'items.*.quantity'   => 'required|integer|min:1',
+            'items.*.unit_price' => 'required|numeric|min:0',
+
+            'jaccounts' => 'required|array|min:2',
+            'jaccounts.*.account_id' => 'required|exists:chart_of_accounts,id',
+            'jaccounts.*.debit' => 'nullable|numeric|min:0',
+            'jaccounts.*.credit' => 'nullable|numeric|min:0',
+            'jaccounts.*.remarks' => 'nullable|string'
+        ]);
+
+        $totalDebit  = collect($request->jaccounts)->sum('debit');
+        $totalCredit = collect($request->jaccounts)->sum('credit');
+
+        if ($totalDebit != $totalCredit) {
+            return back()->withErrors([
+                'jaccounts' => 'Debit and Credit must be equal'
+            ]);
+        }
+
+        $validated['voucher_date'] = Carbon::createFromFormat(
+            'd-m-Y',
+            $validated['voucher_date']
+        )->format('Y-m-d');
+
+        $validated['total_amount_bdt'] =
+            $validated['currency'] === 'USD'
+                ? $validated['total_amount'] * $validated['exchange_rate']
+                : $validated['total_amount'];
+
+        DB::transaction(function () use ($validated) {
+
+            $voucher = PurchaseVoucher::create([
+                'voucher_no'        => $validated['voucher_no'],
+                'item_type'         => $validated['item_type'],
+                'vendor_id'         => $validated['vendor_id'],
+                'voucher_date'      => $validated['voucher_date'],
+                'status'            => $validated['status'],
+                'payment_type'      => $validated['payment_type'],
+                'bank_id'           => $validated['bank_id'],
+                'branch_id'         => $validated['branch_id'],
+                'account_no'        => $validated['account_no'],
+                'mobile_bank_id'    => $validated['mobile_bank_id'],
+                'mobile_account_id' => $validated['mobile_account_id'],
+                'mobile_account_no' => $validated['mobile_account_no'],
+                'remarks'           => $validated['remarks'] ?? null,
+                'currency'          => $validated['currency'],
+                'exchange_rate'     => $validated['exchange_rate'],
+                'total_amount'      => $validated['total_amount'],
+                'total_amount_bdt'  => $validated['total_amount_bdt'],
+            ]);
+
+            foreach ($validated['items'] as $item) {
+                PurchaseDetail::create([
+                    'voucher_id'  => $voucher->id,
+                    'service_id'  => $item['service_id'],
+                    'quantity'    => $item['quantity'],
+                    'unit_price'  => $item['unit_price'],
+                    'total_price' => $item['quantity'] * $item['unit_price'],
+                ]);
+            }
+
+            /**
+             * ==========================
+             * JOURNAL ENTRY CREATE
+             * ==========================
+             */
+
+            $journal = JournalEntry::create([
+                'voucher_no'       => $this->generateJournalNo(),
+                'transaction_date' => $validated['voucher_date'],
+                'transaction_type' => 'purchase',
+                'description'      => 'Purchase Invoice ' . $validated['voucher_no']
+            ]);
+
+            $voucher->update([
+                'journal_entry_id' => $journal->id,
+            ]);
+
+            foreach ($validated['jaccounts'] as $row) {
+
+                if (($row['debit'] ?? 0) == 0 && ($row['credit'] ?? 0) == 0) {
+                    continue;
+                }
+
+                JournalEntryDetail::create([
+                    'journal_entry_id' => $journal->id,
+                    'account_id'       => $row['account_id'],
+                    'debit'            => $row['debit'] ?? 0,
+                    'credit'           => $row['credit'] ?? 0,
+                    'remarks'          => $row['remarks'] ?? null,
+                ]);
+
+                $account = ChartOfAccount::find($row['account_id']);
+
+                $debit  = $row['debit'] ?? 0;
+                $credit = $row['credit'] ?? 0;
+
+                $balanceChange = 0;
+
+                switch ($account->account_type) {
+
+                    case 'Asset':
+                    case 'Expense':
+                        $balanceChange = $debit - $credit;
+                        break;
+
+                    case 'Liability':
+                    case 'Equity':
+                    case 'Income':
+                        $balanceChange = $credit - $debit;
+                        break;
+                }
+
+                $account->increment('current_balance', $balanceChange);
+            }
+        });
+
+
+        return redirect()
+            ->route('purchase')
+            ->with('success', 'Purchase created successfully.');
+
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show(string $id)
+    {
+        $voucher = PurchaseVoucher::with([
+                'vendor:id,name,phone,email,address,country_id',
+                'vendor.country:id,name',
+                'bank:id,bank_name',
+                'branch:id,name,account_holder_type,account_type',
+                'purchaseDetails.service',
+                'mobileBank:id,bank_name',
+                'mobileAccount:id,bank_account_no,account_type'
+        ])->findOrFail($id);
+
+        $journal = JournalEntry::with('details.account')->findOrFail($voucher->journal_entry_id);
+
+        return inertia('purchase/DetailsView', [
+            'voucher' => $voucher,
+            'journal' => $journal
+        ]);
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(string $id)
+    {
+
+        $purchase = PurchaseVoucher::with([
+            'purchaseDetails.service',
+            'journalEntry.details'
+        ])->findOrFail($id);
+
+        $purchase->exchange_rate = number_format($purchase->exchange_rate, 2, '.', '');
+
+
+        if ($purchase->voucher_date) {
+            $purchase->voucher_date = Carbon::parse(
+                $purchase->voucher_date
+            )->format('d-m-Y');
+        }
+
+        $serviceCat = ServiceCategory::select('id','name')
+            ->orderBy('name', 'asc')
+            ->get();
+
+        $services = $services   = Service::select(
+            'id','name','service_type','billing_cycle','category_id'
+        )->get();
+
+        $vendors = Vendor::select('id','name')
+            ->orderBy('name', 'asc')
+            ->get();
+
+
+        $banks = Bank::select('id','bank_name')
+            ->where('bank_type','bank')
+            ->where('status', 1)
+            ->orderBy('bank_name','ASC')
+            ->get();
+
+        $branches = BankBranch::select(
+                'id',
+                'name',
+                'bank_id',
+                'bank_account_no',
+                'account_holder_type',
+                'account_type'
+            )
+            ->where('branch_type', 'branch')
+            ->where('status', 1)
+            ->orderBy('name','ASC')
+            ->get();
+
+        $mobileBanking = Bank::select('id','bank_name')
+            ->where('bank_type','mobile_banking')
+            ->where('status', 1)
+            ->orderBy('bank_name','ASC')
+            ->get();
+
+        $mobileAccount = BankBranch::select('id', 'bank_id', 'bank_account_no','account_type')
+            ->where('branch_type', 'mobile')
+            ->where('status', 1)
+            ->orderBy('name','ASC')
+            ->get();
+
+
+        $purchase->items = $purchase->purchaseDetails->map(function ($row) {
+            return [
+                'id'          => $row->id,
+                'category_id' => $row->service?->category_id,
+                'service_id'  => $row->service_id,
+                'quantity'    => (int) $row->quantity,
+                'unit_price'  => (float) $row->unit_price,
+            ];
+        });
+
+        $accounts = ChartOfAccount::where('is_active', 1)
+            ->orderBy('account_code')
+            ->get([
+                'id',
+                'account_code',
+                'account_name',
+                'account_type',
+                'parent_id'
+            ]);
+
+        return Inertia::render('purchase/EditPurchase', [
+            'purchase'   => $purchase,
+            'services'   => $services,
+            'serviceCat' => $serviceCat,
+            'vendors'    => $vendors,
+            'banks'      => $banks,
+            'branches'   => $branches,
+            'mobileBanking' => $mobileBanking,
+            'mobileAccount' => $mobileAccount,
+            'accounts' => $accounts,
+        ]);
+
+
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, string $id)
+    {
+        $voucher = PurchaseVoucher::with('purchaseDetails')->findOrFail($id);
+
+
+        //dd($request->all());
+
+        /* ---------------- VALIDATION ---------------- */
+        $validated = $request->validate([
+            'voucher_no' => [
+                'required','string','max:50',
+                Rule::unique('purchase_vouchers','voucher_no')->ignore($voucher->id),
+            ],
+            'item_type' => 'required|string|max:30',
+            'vendor_id'    => 'required|exists:vendors,id',
+            'voucher_date' => 'required|date_format:d-m-Y',
+            'status'       => ['required', Rule::in(['pending','paid','partial'])],
+            'payment_type' => 'required|string|max:30',
+            'remarks' => 'nullable|string|max:255',
+
+            'bank_id'   => 'nullable|required_if:payment_type,Card,Bank Deposit,Cheque',
+            'branch_id' => 'nullable|required_with:bank_id',
+            'account_no'=> 'nullable|required_with:branch_id',
+
+            'mobile_bank_id' => 'nullable|required_if:payment_type,Mobile Banking',
+            'mobile_account_id' => 'nullable|required_with:mobile_bank_id',
+            'mobile_account_no' => 'nullable|required_with:mobile_account_id',
+
+            'currency' => ['required', Rule::in(['BDT','USD'])],
+            'exchange_rate' => 'nullable|numeric',
+            'total_amount' => 'required|numeric|min:0',
+
+            'items' => 'required|array|min:1',
+            'items.*.id' => 'nullable|integer',
+            'items.*.service_id' => 'required|exists:services,id',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.unit_price' => 'required|numeric|min:0',
+
+            'jaccounts' => 'required|array|min:2',
+            'jaccounts.*.account_id' => 'required|exists:chart_of_accounts,id',
+            'jaccounts.*.debit' => 'nullable|numeric|min:0',
+            'jaccounts.*.credit' => 'nullable|numeric|min:0',
+            'jaccounts.*.remarks' => 'nullable|string'
+        ]);
+
+        $totalDebit  = collect($request->jaccounts)->sum('debit');
+        $totalCredit = collect($request->jaccounts)->sum('credit');
+
+        if ($totalDebit != $totalCredit) {
+            return back()->withErrors([
+                'jaccounts' => 'Debit and Credit must be equal'
+            ]);
+        }
+
+            /* -------- UPDATE VOUCHER -------- */
+        DB::transaction(function () use ($voucher, $validated) {
+
+            $voucher->update([
+                'voucher_no' => $validated['voucher_no'],
+                'item_type' => $validated['item_type'],
+                'vendor_id' => $validated['vendor_id'],
+                'voucher_date' => Carbon::createFromFormat('d-m-Y', $validated['voucher_date']),
+                'status' => $validated['status'],
+                'payment_type' => $validated['payment_type'],
+                'bank_id' => $validated['bank_id'],
+                'branch_id' => $validated['branch_id'],
+                'account_no' => $validated['account_no'],
+                'mobile_bank_id'    => $validated['mobile_bank_id'],
+                'mobile_account_id' => $validated['mobile_account_id'],
+                'mobile_account_no' => $validated['mobile_account_no'],
+                'remarks' => $validated['remarks'] ?? null,
+                'currency' => $validated['currency'],
+                'exchange_rate' => $validated['exchange_rate'],
+                'total_amount' => $validated['total_amount'],
+                'total_amount_bdt' =>
+                    $validated['currency'] === 'USD'
+                        ? $validated['total_amount'] * $validated['exchange_rate']
+                        : $validated['total_amount'],
+            ]);
+
+            $existingIds = $voucher->purchaseDetails()->pluck('id')->toArray();
+            $incomingIds = collect($validated['items'])->pluck('id')->filter()->toArray();
+
+            $deleteIds = array_diff($existingIds, $incomingIds);
+
+            if (!empty($deleteIds)) {
+                PurchaseDetail::whereIn('id', $deleteIds)->delete();
+            }
+
+
+            foreach ($validated['items'] as $item) {
+
+                $data = [
+                    'voucher_id'  => $voucher->id,
+                    'service_id'  => $item['service_id'],
+                    'quantity'    => $item['quantity'],
+                    'unit_price'  => $item['unit_price'],
+                    'total_price' => $item['quantity'] * $item['unit_price'],
+                ];
+
+                if (!empty($item['id'])) {
+                    // UPDATE existing
+                    PurchaseDetail::where('id', $item['id'])
+                        ->where('voucher_id', $voucher->id)
+                        ->update($data);
+                } else {
+                    // INSERT new
+                    PurchaseDetail::create($data);
+                }
+            }
+
+            /**
+             * UPDATE JOURNAL
+             */
+
+            $journal = JournalEntry::with('details')->findOrFail($voucher->journal_entry_id);
+
+            // Rollback previous balances
+            foreach ($journal->details as $oldDetail) {
+                $account = ChartOfAccount::find($oldDetail->account_id);
+                if (!$account) continue;
+
+                $balanceChange = 0;
+                switch ($account->account_type) {
+                    case 'Asset':
+                    case 'Expense':
+                        $balanceChange = ($oldDetail->credit ?? 0) - ($oldDetail->debit ?? 0);
+                        break;
+                    case 'Liability':
+                    case 'Equity':
+                    case 'Income':
+                        $balanceChange = ($oldDetail->debit ?? 0) - ($oldDetail->credit ?? 0);
+                        break;
+                }
+
+                $account->increment('current_balance', $balanceChange * -1);
+
+                //$account->decrement('current_balance', -$balanceChange); // revert old balance
+            }
+
+            // Update journal entry
+            $journal->update([
+                'transaction_date' => Carbon::createFromFormat('d-m-Y',$validated['voucher_date'])->format('Y-m-d'),
+            ]);
+
+            // Delete old details
+            $journal->details()->delete();
+
+            // Add new details and update balances
+            foreach ($validated['jaccounts'] as $row) {
+                if (($row['debit'] ?? 0) == 0 && ($row['credit'] ?? 0) == 0) continue;
+
+                JournalEntryDetail::create([
+                    'journal_entry_id' => $journal->id,
+                    'account_id'       => $row['account_id'],
+                    'debit'            => $row['debit'] ?? 0,
+                    'credit'           => $row['credit'] ?? 0,
+                    'remarks'          => $row['remarks'] ?? null,
+                ]);
+
+                $account = ChartOfAccount::find($row['account_id']);
+                if (!$account) continue;
+
+                $debit  = $row['debit'] ?? 0;
+                $credit = $row['credit'] ?? 0;
+
+                $balanceChange = 0;
+                switch ($account->account_type) {
+                    case 'Asset':
+                    case 'Expense':
+                        $balanceChange = $debit - $credit;
+                        break;
+                    case 'Liability':
+                    case 'Equity':
+                    case 'Income':
+                        $balanceChange = $credit - $debit;
+                        break;
+                }
+
+                $account->increment('current_balance', $balanceChange);
+            }
+
+        });
+
+
+
+        return redirect()
+            ->route('purchase')
+            ->with('success', 'Purchase updated successfully.');
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(string $id)
+    {
+        $purchase = PurchaseVoucher::findOrFail($id);
+
+        PurchaseDetail::where('voucher_id',$purchase->id)->delete();
+        // Find Journal Entry
+
+        if ($purchase->journal_entry_id) {
+
+            $journal = JournalEntry::with('details')->find($purchase->journal_entry_id);
+
+            if ($journal) {
+
+                foreach ($journal->details as $detail) {
+
+                    $account = ChartOfAccount::find($detail->account_id);
+                    if (!$account) {
+                        continue;
+                    }
+
+                    $debit = $detail->debit ?? 0;
+                    $credit = $detail->credit ?? 0;
+
+                    $balanceChange = 0;
+
+                    switch ($account->account_type) {
+
+                        case 'Asset':
+                        case 'Expense':
+                            $balanceChange = $debit - $credit;
+                            break;
+
+                        case 'Liability':
+                        case 'Equity':
+                        case 'Income':
+                            $balanceChange = $credit - $debit;
+                            break;
+                    }
+
+                    // Revert previous balance
+                    $account->decrement('current_balance', $balanceChange);
+                }
+
+                // Delete journal details
+                $journal->details()->delete();
+
+                // Delete journal
+                $journal->delete();
+            }
+        }
+
+        $purchase->delete();
+
+        return to_route('purchase');
+    }
+
+
+    public function vendorStore(Request $request){
+
+        $validated = $request->validate([
+            'name'    => 'required|string|max:255',
+            'email'   => 'nullable|email|max:255',
+            'phone'   => 'nullable|string|max:20',
+            'status'  => 'nullable|boolean',
+            'address' => 'nullable|string',
+        ]);
+
+        Vendor::create($validated);
+
+
+        return redirect()->back()
+            ->with('success', 'Vendor created successfully!');
+    }
+}

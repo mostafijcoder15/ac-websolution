@@ -1,0 +1,263 @@
+<?php
+
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use App\Http\Controllers\MembershipController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Auth\RegisteredUserController;
+use App\Http\Controllers\ClientRegistrationController;
+use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\ServiceCategoryController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PurchaseVoucherController;
+use App\Http\Controllers\VendorController;
+use App\Http\Controllers\BankBranchController;
+use App\Http\Controllers\BankController;
+use App\Http\Controllers\SalesController;
+use App\Http\Controllers\ChartOfAccountController;
+use App\Http\Controllers\JournalEntryController;
+use App\Http\Controllers\LedgerReportController;
+use App\Http\Controllers\TrialBalanceController;
+use App\Http\Controllers\ProfitLossController;
+use App\Http\Controllers\BalanceSheetController;
+use App\Http\Controllers\LoanController;
+use App\Http\Controllers\InvestorController;
+use App\Http\Controllers\MicrofinanceInstituteController;
+use App\Http\Controllers\InvoiceController;
+use App\Http\Controllers\PaymentController;
+use App\Http\Controllers\ClientStatementController;
+
+
+Route::middleware(['auth', 'verified'])->group(function () {
+
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    //Client
+
+    Route::get('/client-list', [ClientRegistrationController::class, 'index'])->name('client');
+    Route::get('/client/create', [ClientRegistrationController::class, 'create'])->name('client.create');
+    Route::post('/client/store', [ClientRegistrationController::class, 'store'])->name('client.store');
+    Route::get('/client/edit/{id}', [ClientRegistrationController::class, 'edit'])->name('client.edit');
+    Route::match(['put', 'post'],'/client/update/{id}', [ClientRegistrationController::class, 'update'])->name('client.update');
+    Route::delete('/client/delete/{id}', [ClientRegistrationController::class, 'destroy'])->name('client.delete');
+
+    // Service category
+
+    Route::get('/category', [ServiceCategoryController::class, 'index'])->name('service_category');
+    Route::get('/category/create', [ServiceCategoryController::class, 'create'])->name('service_category.create');
+    Route::post('/category/store', [ServiceCategoryController::class, 'store'])->name('service_category.store');
+    Route::match(['put', 'post'],'/category/update/{id}', [ServiceCategoryController::class, 'update'])->name('sservice_category.update');
+    Route::delete('/category/delete/{id}', [ServiceCategoryController::class, 'destroy'])->name('service_category.delete');
+    Route::post('/category/toggle-status/{id}', [ServiceCategoryController::class, 'serviceStatus'])
+    ->name('service_category.toggle-status');
+
+
+    // Service
+
+    Route::get('/items', [ServiceController::class, 'index'])->name('services');
+    Route::get('/items/create', [ServiceController::class, 'create'])->name('services.create');
+    Route::post('/items/store', [ServiceController::class, 'store'])->name('services.store');
+    Route::match(['put', 'post'],'/items/update/{id}', [ServiceController::class, 'update'])->name('services.update');
+    Route::delete('/items/delete/{id}', [ServiceController::class, 'destroy'])->name('services.delete');
+
+    //vendor
+    Route::get('/vendor', [VendorController::class, 'index'])->name('vendor');
+    Route::get('/vendor/create', [VendorController::class, 'create'])->name('vendor.create');
+    Route::post('/vendor/store', [VendorController::class, 'store'])->name('vendor.store');
+    Route::match(['put', 'post'],'/vendor/update/{id}', [VendorController::class, 'update'])->name('vendor.update');
+    Route::delete('/vendor/delete/{id}', [VendorController::class, 'destroy'])->name('vendor.delete');
+    Route::post('/vendor/toggle-status/{id}', [VendorController::class, 'vendorStatus'])
+    ->name('vendor.toggle-status');
+
+    // Purchase
+    Route::prefix('purchase')->group(function() {
+        Route::get('/', [PurchaseVoucherController::class, 'index'])->name('purchase');
+        Route::get('/create', [PurchaseVoucherController::class, 'create'])->name('purchase.create');
+        Route::get('/edit/{id}', [PurchaseVoucherController::class, 'edit'])->name('purchase.edit');
+        Route::get('/show/{id}', [PurchaseVoucherController::class, 'show'])->name('purchase.show');
+        Route::post('/store', [PurchaseVoucherController::class, 'store'])->name('purchase.store');
+        Route::match(['put', 'post'],'/update/{id}', [PurchaseVoucherController::class, 'update'])->name('purchase.update');
+        Route::delete('/delete/{id}', [PurchaseVoucherController::class, 'destroy'])->name('purchase.delete');
+        Route::post('/vendor-store', [PurchaseVoucherController::class, 'vendorStore'])->name('purchase-vendor.store');
+    });
+
+
+    // Sales
+    Route::prefix('sales')->group(function() {
+        Route::get('/', [SalesController::class, 'index'])->name('sales');
+        Route::get('/create', [SalesController::class, 'create'])->name('sales.create');
+        Route::post('/store', [SalesController::class, 'store'])->name('sales.store');
+        Route::get('/edit/{id}', [SalesController::class, 'edit'])->name('sales.edit');
+        Route::get('/show/{id}', [SalesController::class, 'show'])->name('sales.show');
+        Route::match(['put', 'post'],'/update/{id}', [SalesController::class, 'update'])->name('sales.update');
+        Route::delete('/delete/{id}', [SalesController::class, 'destroy'])->name('sales.delete');
+
+    });
+
+    // Sales Invoice
+    Route::prefix('invoice')->group(function() {
+        Route::get('/', [InvoiceController::class, 'index'])->name('invoice');
+        Route::get('/create', [InvoiceController::class, 'create'])->name('invoice.create');
+        Route::post('/store', [InvoiceController::class, 'store'])->name('invoice.store');
+        Route::get('/edit/{id}', [InvoiceController::class, 'edit'])->name('invoice.edit');
+        Route::get('/show/{id}', [InvoiceController::class, 'show'])->name('invoice.show');
+        Route::match(['put', 'post'],'/update/{id}', [InvoiceController::class, 'update'])->name('invoice.update');
+        Route::delete('/delete/{id}', [InvoiceController::class, 'destroy'])->name('invoice.delete');
+        Route::get('/pdf/{id}', [InvoiceController::class, 'downloadPdf']);
+
+    });
+
+    Route::prefix('payment')->group(function () {
+        Route::get('/', [PaymentController::class, 'index'])->name('index');
+        Route::get('/create/{invoiceId}', [PaymentController::class, 'createPayment'])->name('create');
+        Route::post('/store', [PaymentController::class, 'store'])->name('store');
+        Route::get('/show/{id}', [PaymentController::class, 'show'])->name('show');
+        Route::get('/edit/{id}', [PaymentController::class, 'editPayment'])->name('edit');
+        Route::put('/update/{id}', [PaymentController::class, 'update'])->name('update');
+        Route::delete('/delete/{id}', [PaymentController::class, 'destroy'])->name('destroy');
+    });
+
+
+
+    Route::get('/client-outstanding', [ClientStatementController::class, 'index'])->name('clientOutstanding');
+    Route::get('/client-statement/{client}', [ClientStatementController::class, 'show'])->name('statement.show');
+    //Route::get('/pdf/{id}', [ClientStatementController::class, 'downloadPdf']);
+
+
+
+
+
+
+    //Branch
+    Route::get('/bank-branch', [BankBranchController::class, 'index'])->name('branch');
+    Route::get('/bank-branch/create', [BankBranchController::class, 'create'])->name('branch.create');
+    Route::post('/bank-branch/store', [BankBranchController::class, 'store'])->name('branch.store');
+    Route::match(['put', 'post'],'/bank-branch/update/{id}', [BankBranchController::class, 'update'])->name('branch.update');
+    Route::delete('/bank-branch/delete/{id}', [BankBranchController::class, 'destroy'])->name('branch.delete');
+    Route::post('/bank-branch/toggle-status/{id}', [BankBranchController::class, 'branchSetupStatus'])
+    ->name('branch.toggle-status');
+
+    //Bank
+    Route::get('/bank', [BankController::class, 'index'])->name('bank');
+    Route::post('/bank/store', [BankController::class, 'store'])->name('bank.store');
+    Route::match(['put', 'post'],'/bank/update/{id}', [BankController::class, 'update'])->name('bank.update');
+    Route::delete('/bank/delete/{id}', [BankController::class, 'destroy'])->name('bank.delete');
+    Route::post('/bank/toggle-status/{id}', [BankController::class, 'bankSetupStatus'])
+    ->name('bankp.toggle-status');
+
+    // Mobile Banking
+    Route::post('/mobile-bank/store', [BankController::class, 'mobileBankStore'])->name('mbank.store');
+    Route::match(['put', 'post'],'/mobile-bank/update/{id}', [BankController::class, 'mobileBankUpdate'])->name('mbank.update');
+
+    // Mobile Accounting
+    Route::post('/mobile-account/store', [BankBranchController::class, 'mobileAccountStore'])->name('mbranch.store');
+    Route::match(['put', 'post'],'/mobile-account/update/{id}', [BankBranchController::class, 'mobileAccountUpdate'])->name('mbranch.update');
+
+
+    // Loan Setup
+    Route::get('/loan', [LoanController::class, 'index'])->name('loan');
+    Route::post('/loan/store', [LoanController::class, 'store'])->name('loan.store');
+    Route::match(['put', 'post'],'/loan/update/{id}', [LoanController::class, 'update'])->name('loan.update');
+    Route::delete('/loan/delete/{id}', [LoanController::class, 'destroy'])->name('loan.delete');
+    Route::post('/loan/toggle-status/{id}', [LoanController::class, 'loanSetupStatus'])
+    ->name('loan.toggle-status');
+
+    //Inventor
+    Route::get('/investor', [InvestorController::class, 'index'])->name('investor');
+    Route::post('/investor/store', [InvestorController::class, 'store'])->name('investor.store');
+    Route::match(['put', 'post'],'/investor/update/{id}', [InvestorController::class, 'update'])->name('investor.update');
+    Route::delete('/investor/delete/{id}', [InvestorController::class, 'destroy'])->name('investor.delete');
+    Route::post('/investor/toggle-status/{id}', [InvestorController::class, 'investorSetupStatus'])
+    ->name('investor.toggle-status');
+
+    //Inventor
+    Route::get('/microfinance-institute', [MicrofinanceInstituteController::class, 'index'])->name('microfinance');
+    Route::post('/microfinance-institute/store', [MicrofinanceInstituteController::class, 'store'])->name('microfinance.store');
+    Route::match(['put', 'post'],'/microfinance-institute/update/{id}', [MicrofinanceInstituteController::class, 'update'])->name('microfinance.update');
+    Route::delete('/microfinance-institute/delete/{id}', [MicrofinanceInstituteController::class, 'destroy'])->name('microfinance.delete');
+    Route::post('/microfinance-institute/toggle-status/{id}', [MicrofinanceInstituteController::class, 'microfinanceSetupStatus'])
+    ->name('microfinance.toggle-status');
+
+
+
+    Route::get('/membership', [MembershipController::class, 'index'])->name('membership');
+    Route::get('/membership/profile/{slug}', [MembershipController::class, 'show'])->name('membership.profile');
+    Route::get('/membership/edit/{id}', [MembershipController::class, 'edit'])->name('membership.edit');
+    // web.php
+    Route::match(['put', 'post'], '/membership/update/{id}', [MembershipController::class, 'update'])
+    ->name('membership.update');
+    Route::delete('/membership/delete/{id}', [MembershipController::class, 'destroy'])->name('membership.delete');
+
+    Route::get('/districts/{division}', [MembershipController::class, 'getDistricts'])->name('districts.byDivision');
+    Route::get('/thanas/{district}', [MembershipController::class, 'getThanas'])->name('thanas.byDistrict');
+    Route::post('/membership/toggle-status/{id}', [MembershipController::class, 'toggleStatus'])
+    ->name('membership.toggle-status');
+
+    //User
+
+    Route::get('/users', [UserController::class, 'index'])->name('users');
+    Route::get('/user/create', [UserController::class, 'create'])->name('users.create');
+    Route::post('/user/store', [UserController::class, 'store'])->name('users.store');
+    Route::get('/user/edit/{id}', [UserController::class, 'edit'])->name('users.edit');
+    Route::match(['put', 'post'],'/user/update/{id}', [UserController::class, 'update'])->name('users.edit');
+    Route::delete('/user/delete/{id}', [UserController::class, 'destroy'])->name('users.delete');
+    Route::post('/users/toggle-status/{id}', [UserController::class, 'toggleStatus'])
+    ->name('users.toggle-status');
+
+    // change password
+    Route::get('/change-password', [UserController::class, 'changePassword'])->name('change_password');
+    Route::post('/update-password', [UserController::class, 'updatePassword'])
+    ->name('updatePassword');
+
+
+    // Account Section
+
+    // Chart of Account entries
+
+    Route::prefix('chart-of-accounts')->group(function() {
+        // View all accounts
+        Route::get('/', [ChartOfAccountController::class, 'index'])->name('chart_of_accounts');
+        // Store new account
+        Route::post('/store', [ChartOfAccountController::class, 'store'])->name('chart_of_accounts.store');
+        // Update account
+        Route::match(['put', 'post'],'/update/{id}', [ChartOfAccountController::class, 'update'])->name('chart_of_accounts.update');
+        // Delete account
+        Route::delete('/delete/{id}', [ChartOfAccountController::class, 'destroy'])->name('chart_of_accounts.destroy');
+        // Toggle Change
+        Route::post('/toggle-status/{id}', [ChartOfAccountController::class, 'toggleStatus'])->name('chart_of_accounts.toggle-status');
+
+    });
+
+
+
+    // Journal Entries
+    // View all journal entries
+    Route::get('/journal-entries', [JournalEntryController::class, 'index'])->name('journal_entries');
+    // Show create form
+    Route::get('journal-entries/create', [JournalEntryController::class, 'create'])->name('journal_entries.create');
+    // Store entry (POST)
+    Route::post('journal-entries/store', [JournalEntryController::class, 'store'])->name('journal_entries.store');
+    // Show single entry
+    Route::get('/journal-entries/show/{id}', [JournalEntryController::class, 'show'])->name('journal_entries.show');
+    // Edit journal entry
+    Route::get('/journal-entries/edit/{id}', [JournalEntryController::class, 'edit'])->name('journal_entries.edit');
+    // Update entry (PUT)
+    Route::match(['put', 'post'],'/journal-entries/update/{id}', [JournalEntryController::class, 'update'])->name('journal_entries.update');
+    // Delete entry
+    Route::delete('journal-entries/delete/{id}', [JournalEntryController::class, 'destroy'])->name('journal_entries.destroy');
+
+
+    // Account Reports
+    Route::get('/reports/ledger', [LedgerReportController::class, 'index'])->name('ledger_report');
+    Route::get('/reports/trial-balance', [TrialBalanceController::class, 'index'])->name('trail_balance');
+    Route::get('/reports/profit-loss', [ProfitLossController::class, 'index'])->name('profit_loss');
+    Route::get('/reports/balance-sheet', [BalanceSheetController::class, 'index'])->name('balance_sheet');
+
+});
+
+
+
+
+require __DIR__.'/settings.php';
+require __DIR__.'/auth.php';

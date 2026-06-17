@@ -1,0 +1,470 @@
+<script setup lang="ts">
+import AppLayout from '@/layouts/AppLayout.vue';
+//import { invoice } from '@/routes';
+import { computed } from 'vue'
+import { type BreadcrumbItem } from '@/types';
+import { Head, Link} from '@inertiajs/vue3';
+//import { Edit, Trash2, Eye , BadgeDollarSign} from 'lucide-vue-next'
+import dayjs from "dayjs";
+
+const breadcrumbs: BreadcrumbItem[] = [
+    {
+        title: 'Invoice Details',
+        href: '/invoice',
+    },
+];
+
+const props = defineProps<{
+    invoice: any
+}>()
+
+const billingCycleLabel = (cycle) => {
+  if (cycle === 'one_time') return 'One Time'
+  if (cycle === 'yearly') return 'Yearly'
+  if (cycle === 'monthly') return 'Monthly'
+  return '-'
+}
+
+const billingCurrency = (cycle) => {
+  if (cycle === 'BDT') return '৳'
+  if (cycle === 'USD') return '$'
+  return '-'
+}
+
+const totalPaid = computed(() => {
+  return props.invoice?.paid_amount || 0
+})
+
+const dueAmount = computed(() => {
+  return props.invoice?.due_amount || 0
+})
+
+const paymentStatus = computed(() => {
+  const due = Number(dueAmount.value)
+
+  if (due <= 0) {
+    return {
+      text: 'Fully Paid',
+      class: 'bg-green-100 text-green-800'
+    }
+  }
+
+  if (due > 0 && due < Number(props.invoice?.total_amount || 0)) {
+    return {
+      text: 'Partially Paid',
+      class: 'bg-yellow-100 text-yellow-800'
+    }
+  }
+
+  if (
+    props.invoice?.due_date &&
+    new Date(props.invoice.due_date) < new Date()
+  ) {
+    return {
+      text: 'Overdue',
+      class: 'bg-red-100 text-red-800'
+    }
+  }
+
+  return {
+    text: 'Unpaid',
+    class: 'bg-gray-100 text-gray-800'
+  }
+})
+
+const subtotal = computed(() => {
+  if (!props.invoice.item_details) return 0;
+
+  return props.invoice.item_details.reduce((sum, item) => {
+    return sum + (Number(item.total_price) || 0);
+  }, 0);
+});
+
+const vatAmount = computed(() => {
+  const vatPercent = Number(props.invoice.vat) || 0;
+  return (subtotal.value * vatPercent) / 100;
+});
+
+const formatVat = (val) => {
+  const num = Number(val || 0)
+
+  return num % 1 === 0
+    ? num.toString()        // 5
+    : num.toFixed(2)        // 5.50
+}
+
+const showBankColumn = computed(() => {
+  return props.invoice?.payments.some(pay =>
+    ['Card', 'Bank Deposit', 'Cheque', 'Mobile Banking']
+      .includes(pay.payment_method)
+  )
+})
+
+</script>
+
+<template>
+    <Head title="Invoice Details" />
+
+    <AppLayout :breadcrumbs="breadcrumbs">
+
+        <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
+            <!-- Header -->
+            <div class="flex justify-between items-start mb-4">
+                <div class="items-start gap-4">
+                    <!-- Logo -->
+                    <img
+                        src="/img/logo.png"
+                        alt="Company Logo"
+                        class="h-16 w-50 object-contain"
+                    />
+
+                    <!-- Company Info -->
+                    <div>
+                        <h1
+                            class="text-[16px] text-[#4a627a] font-medium mb-[10px] border-l-[3px] border-[#0b3d91] pl-2"
+                        >
+                            Your Trusted IT Partner
+                        </h1>
+
+                        <p class="text-sm text-gray-900 mt-2">
+                            Shop #49, Anarkoli Super Market (4th Floor),
+                            Siddeswari, Dhaka-1217
+                        </p>
+
+                        <p class="text-sm text-gray-900">
+                            +880 1813672677
+                        </p>
+
+                        <p class="text-sm text-gray-900">
+                            websolutioninfo24@gmail.com
+                        </p>
+                    </div>
+
+                </div>
+
+                <div class="text-right mt-5">
+                    <h2 class="text-4xl font-bold text-blue-800">
+                        INVOICE
+                    </h2>
+
+                    <p class="mt-3 text-lg font-semibold text-blue-900">
+                        #{{ invoice.invoice_no }}
+                    </p>
+                </div>
+            </div>
+            <div class="h-[3px] bg-[#0b3d91] rounded"></div>
+
+            <!-- Bill To + Invoice Details -->
+
+            <div class="grid md:grid-cols-2 gap-4 mt-2">
+                <!-- Bill To Card -->
+                <div class="bg-white border border-gray-200 rounded-lg p-4">
+                    <div class="flex items-center mb-3">
+                        <div class="w-1 h-5 bg-[#0b3d91] rounded mr-2"></div>
+                        <h3 class="text-base font-semibold text-[#0b3d91]">
+                            Bill To
+                        </h3>
+                    </div>
+
+                    <div class="space-y-1 text-sm leading-5">
+                        <p class="font-semibold text-gray-800">
+                            {{ invoice.client?.name }}
+                        </p>
+
+                        <p class="text-gray-600">
+                            {{ invoice.client?.address }}
+                        </p>
+
+                        <p class="text-gray-600">
+                            <span class="font-medium">Email:</span>
+                            {{ invoice.client?.email }}
+                        </p>
+
+                        <p class="text-gray-600">
+                            <span class="font-medium">Phone:</span>
+                            {{ invoice.client?.phone }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Invoice Details Card -->
+                <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                    <div class="flex items-center mb-3">
+                        <div class="w-1 h-5 bg-[#0b3d91] rounded mr-2"></div>
+                        <h3 class="text-base font-semibold text-[#0b3d91]">
+                            Invoice Details
+                        </h3>
+                    </div>
+
+                    <div class="space-y-2 text-sm">
+
+                        <div class="flex justify-between border-b pb-1">
+                            <span class="text-gray-500">Invoice Date</span>
+                            <span class="font-medium text-gray-800">
+                                {{ dayjs(invoice.invoice_date).format('DD MMM YYYY') }}
+                            </span>
+                        </div>
+
+                        <div v-if="invoice.due_date" class="flex justify-between border-b pb-1">
+                            <span class="text-gray-500">Due Date</span>
+                            <span class="font-medium text-gray-800">
+                                {{ dayjs(invoice.due_date).format('DD MMM YYYY') }}
+                            </span>
+                        </div>
+
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-500">Status</span>
+
+                            <span
+                                class="px-2 py-0.5 rounded-full text-[11px] font-medium"
+                                :class="paymentStatus.class"
+                            >
+                                {{ paymentStatus.text }}
+                            </span>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Summary -->
+             <div class="grid md:grid-cols-3 gap-3 mt-2">
+
+                <div class="bg-blue-50 rounded-lg p-3 text-center border border-blue-100">
+                    <p class="text-blue-600 text-xs font-medium uppercase tracking-wide">
+                        Total Amount
+                    </p>
+
+                    <p class="text-lg font-bold text-blue-700 mt-1">
+                        {{ billingCurrency(invoice?.currency) }}
+                        {{ parseFloat(invoice?.total_amount || 0).toFixed(2) }}
+                    </p>
+                </div>
+
+                <div class="bg-green-50 rounded-lg p-3 text-center border border-green-100">
+                    <p class="text-green-600 text-xs font-medium uppercase tracking-wide">
+                        Total Paid
+                    </p>
+
+                    <p class="text-lg font-bold text-green-700 mt-1">
+                        {{ billingCurrency(invoice?.currency) }}
+                        {{ parseFloat(totalPaid).toFixed(2) }}
+                    </p>
+                </div>
+
+                <div class="bg-red-50 rounded-lg p-3 text-center border border-red-100">
+                    <p class="text-red-600 text-xs font-medium uppercase tracking-wide">
+                        Due Amount
+                    </p>
+
+                    <p class="text-lg font-bold text-red-700 mt-1">
+                        {{ billingCurrency(invoice?.currency) }}
+                        {{ parseFloat(dueAmount).toFixed(2) }}
+                    </p>
+                </div>
+            </div>
+
+            <!----End header-->
+
+            <div class="flex w-full items-center mt-4 mb-3">
+                <h2 class="text-lg font-bold text-gray-800 tracking-wide">
+                    📦 Item / Service Details
+                </h2>
+                <div class="ml-auto flex gap-2">
+                    <Link :href="`/payment/create/${invoice.id}`" class="text-end">
+                    <button
+                        class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">
+                        Add Payment
+                    </button>
+                </Link>
+                </div>
+            </div>
+
+            <!-- ITEMS TABLE -->
+
+            <div class="bg-white border rounded-xl shadow-sm overflow-x-auto">
+                <table class="min-w-full text-sm">
+                    <thead class="bg-blue-900 text-white">
+                        <tr>
+                            <th class="px-4 py-3 border text-left">SL</th>
+                            <th class="px-4 py-3 border text-left">Item Description</th>
+                            <th class="px-4 py-3 border text-center">Qty</th>
+                            <th class="px-4 py-3 border text-right">Unit Price</th>
+                            <th class="px-4 py-3 border text-right">Amount</th>
+                        </tr>
+                    </thead>
+
+                    <tbody class="divide-y">
+                        <tr
+                            v-for="(item, index) in invoice.item_details"
+                            :key="item.id"
+                            class="hover:bg-gray-50"
+                        >
+                            <td class="px-4 py-3 border text-black">{{ Number(index) + 1 }}</td>
+                            <td class="px-4 py-3 border font-medium text-black">
+                                {{ item.service?.name ?? '-' }} - {{ item.service?.service_type ?? '-' }} ( {{ billingCycleLabel(item.service?.billing_cycle) }} )
+                            </td>
+                            <td class="px-4 py-3 border text-center text-black">
+                                {{ item.quantity }}
+                            </td>
+                            <td class="px-4 py-3 border text-right text-black">
+                                {{ item.unit_price }}
+                            </td>
+                            <td class="px-4 py-3 border text-right font-semibold text-black">
+                                {{ item.total_price }}
+                            </td>
+                        </tr>
+                    </tbody>
+
+                    <tfoot class="bg-gray-100">
+                        <tr class="border" v-if="invoice.vat > 0">
+                            <td colspan="4" class="px-4 py-4 text-right font-semibold text-gray-800">
+                                VAT
+                            </td>
+                            <td class="px-4 py-4 text-right font-bold text-lg text-gray-900">
+                                <span class="font-normal text-gray-500 text-xs">
+                                    ({{ formatVat(invoice.vat) }} %)
+                                </span>
+                                {{ vatAmount.toFixed(2) }}
+                            </td>
+                        </tr>
+
+                        <tr class="border" v-if="invoice.discount > 0">
+                            <td colspan="4" class="px-4 py-4 text-right font-semibold text-gray-800">
+                                Discount
+                            </td>
+                            <td class="px-4 py-4 text-right font-bold text-lg text-gray-900">
+                                {{ invoice.discount }}
+                            </td>
+                        </tr>
+                        <tr class="border">
+                            <td colspan="4" class="px-4 py-4 text-right font-semibold text-gray-800">
+                                Grand Total
+                            </td>
+                            <td class="px-4 py-4 text-right font-bold text-lg text-gray-900">
+                                {{ billingCurrency(invoice?.currency) }} {{ Number(invoice.total_amount) }}
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Table -->
+            <div v-if="!props.invoice.payments || props.invoice.payments.length > 0">
+                <div class="mt-6">
+                    <h2 class="text-xl font-bold text-gray-800 tracking-wide">
+                        📦 Payment History
+                    </h2>
+                </div>
+                <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+                    <table class="min-w-full border-collapse text-left text-sm">
+                        <thead class="sticky top-0 bg-blue-900 text-gray-100 text-bold">
+                            <tr>
+                                <th class="px-4 py-2 border">Date</th>
+                                <th class="px-4 py-2 border text-left">Amount</th>
+                                <th class="px-4 py-2 border text-center">Method</th>
+                                <th v-if="showBankColumn"  class="px-4 py-2 border">
+                                    Payment Details
+                                </th>
+                                <th class="px-4 py-2 border text-left">Remarks</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            <tr v-if="!props.invoice.payments || props.invoice.payments.length === 0">
+                                <td colspan="4" class="text-center py-4 text-red-600 font-medium">
+                                    ⚠️ No Payment Yet
+                                </td>
+                            </tr>
+                            <tr v-for="pay in invoice.payments" :key="pay.id" class="hover:bg-gray-50">
+
+                                <td class="px-4 py-2 border text-gray-900">
+
+                                    {{ dayjs(pay.payment_date).format('DD-MM-YYYY') }}
+                                </td>
+                                <td class="px-4 py-2 border text-gray-900 text-right">
+                                {{ pay.amount }}
+                                </td>
+                                <td class="px-4 py-2 border text-gray-900 text-center">
+                                    <span class="inline-flex mt-1 rounded-full border px-3 py-1 text-xs font-medium" :class="{
+                                        'bg-purple-50 text-purple-700 border-purple-200': pay.payment_method === 'Cash',
+                                        'bg-indigo-50 text-indigo-700 border-indigo-200': pay.payment_method === 'Cheque',
+                                        'bg-emerald-50 text-emerald-700 border-emerald-200': pay.payment_method === 'Bank Deposit',
+                                        'bg-blue-50 text-blue-700 border-blue-200': pay.payment_method === 'Card',
+                                        'bg-pink-50 text-pink-700 border-pink-200': pay.payment_method === 'Mobile Banking',
+                                        'bg-gray-50 text-gray-700 border-gray-300': pay.payment_method === 'Other'
+                                    }">
+                                        {{ pay.payment_method }}
+                                    </span>
+                                </td>
+
+                                <td
+                                    v-if="showBankColumn"
+                                    class="px-4 py-2 border"
+                                >
+
+                                    <!-- Bank -->
+                                    <template v-if="['Card','Bank Deposit','Cheque'].includes(pay.payment_method)">
+                                        <div class="space-y-1">
+
+                                            <div>
+                                                <!-- <span class="text-xs text-red-500">Bank:</span> -->
+                                                <span class="text-xs text-gray-500">
+                                                    {{ pay.bank?.bank_name ?? '-' }}
+                                                </span>
+                                            </div>
+
+                                            <div>
+                                                <!-- <span class="text-xs text-red-500">Branch:</span> -->
+                                                <span class="text-xs text-gray-500">
+                                                    {{ pay.branch?.name ?? '-' }}
+                                                </span>
+                                            </div>
+
+                                            <div>
+                                                <!-- <span class="text-xs text-red-500">Account:</span> -->
+                                                <span class="text-xs text-gray-500">
+                                                    {{ pay.account_no ?? '-' }}
+                                                </span>
+                                            </div>
+
+                                        </div>
+                                    </template>
+
+                                    <!-- Mobile -->
+                                    <template v-if="pay.payment_method === 'Mobile Banking'">
+
+                                        <div class="space-y-1">
+
+                                            <div>
+                                                <!-- <span class="text-xs text-red-500">Mobile Bank: </span> -->
+                                                <span class="text-xs text-gray-500">
+                                                    {{ pay.mobile_bank?.bank_name ?? '-' }}
+                                                </span>
+                                            </div>
+
+                                            <div>
+                                                <!-- <span class="text-xs ttext-red-500">Account:</span> -->
+                                                <span class="text-xs text-gray-500">
+                                                    {{ pay.mobile_account?.bank_account_no ?? '-' }}
+                                                </span>
+                                            </div>
+
+                                        </div>
+
+                                    </template>
+
+                                </td>
+                                <td class="px-4 py-2 border text-gray-900">{{ pay.notes }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </AppLayout>
+</template>
+
+
+

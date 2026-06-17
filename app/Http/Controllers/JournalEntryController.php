@@ -1,0 +1,379 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use Carbon\Carbon;
+use App\Models\JournalEntry;
+use App\Models\JournalEntryDetail;
+use App\Models\ChartOfAccount;
+
+
+class JournalEntryController extends Controller
+{
+    /**
+     * Display a listing of the resource.
+     */
+    public function index()
+    {
+        $journals = JournalEntry::query()
+            ->withSum('details as total_debit', 'debit')
+            ->withSum('details as total_credit', 'credit')
+            ->orderByDesc('id')
+            ->paginate(40);
+
+        return Inertia::render('Journal/Index', [
+            'journals' => $journals
+        ]);
+    }
+
+
+    private function generateJournalNo()
+    {
+        $lastVoucher = JournalEntry::orderBy('voucher_no','desc')->value('voucher_no');
+
+        if ($lastVoucher) {
+
+            $lastNumber = (int) substr($lastVoucher, -4);
+            $newNumber  = $lastNumber + 1;
+
+        } else {
+
+            $newNumber = 1;
+        }
+
+        return 'JV-' . date('Y') . '-' . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Show the form for creating a new resource.
+     */
+    public function create()
+    {
+        $accounts = ChartOfAccount::where('is_active', 1)
+        ->orderBy('account_code')
+        ->get([
+            'id',
+            'account_code',
+            'account_name',
+            'account_type',
+            'parent_id'
+        ]);
+
+        return Inertia::render('Journal/Create', [
+            'accounts' => $accounts,
+            'voucher_no' => $this->generateJournalNo(),
+        ]);
+    }
+
+    /**
+     * Store a newly created resource in storage.
+     */
+
+
+
+
+    public function store(Request $request)
+    {
+        $request->validate([
+            'voucher_no' => 'required|unique:journal_entries,voucher_no',
+
+            'transaction_date' => 'required|date_format:d-m-Y',
+            'transaction_type' => 'required|string',
+
+            'description' => 'nullable|string',
+
+            'entries' => 'required|array|min:2',
+
+            'entries.*.account_id' => 'required|exists:chart_of_accounts,id',
+
+            'entries.*.debit' => 'nullable|numeric|min:0',
+
+            'entries.*.credit' => 'nullable|numeric|min:0',
+
+            'entries.*.remarks' => 'nullable|string'
+        ]);
+        $totalDebit  = collect($request->entries)->sum('debit');
+        $totalCredit = collect($request->entries)->sum('credit');
+
+        if ($totalDebit != $totalCredit) {
+            return back()->withErrors([
+                'entries' => 'Debit and Credit must be equal'
+            ]);
+        }
+
+        DB::beginTransaction();
+
+        try {
+
+            $journal = JournalEntry::create([
+                'voucher_no'       => $request->voucher_no,
+                'transaction_date' => date('Y-m-d', strtotime($request->transaction_date)),
+                'transaction_type' => $request->transaction_type,
+                'description'      => $request->description,
+            ]);
+
+            foreach ($request->entries as $row) {
+
+                if (($row['debit'] ?? 0) == 0 && ($row['credit'] ?? 0) == 0) {
+                    continue;
+                }
+
+                JournalEntryDetail::create([
+                    'journal_entry_id' => $journal->id,
+                    'account_id'       => $row['account_id'],
+                    'debit'            => $row['debit'] ?? 0,
+                    'credit'           => $row['credit'] ?? 0,
+                    'remarks'          => $row['remarks'] ?? null,
+                ]);
+
+                $account = ChartOfAccount::find($row['account_id']);
+
+                $debit  = $row['debit'] ?? 0;
+                $credit = $row['credit'] ?? 0;
+
+                $balanceChange = 0;
+
+                switch ($account->account_type) {
+
+                    case 'Asset':
+                    case 'Expense':
+                        $balanceChange = $debit - $credit;
+                        break;
+
+                    case 'Liability':
+                    case 'Equity':
+                    case 'Income':
+                        $balanceChange = $credit - $debit;
+                        break;
+                }
+
+                $account->increment('current_balance', $balanceChange);
+            }
+
+             DB::commit();
+
+            return redirect()
+                ->route('journal_entries')
+                ->with('success', 'Journal Entry created successfully');
+
+        } catch (\Exception $e) {
+
+            DB::rollBack();
+
+            return back()->withErrors([
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Display the specified resource.
+     */
+    public function show($id)
+    {
+        // Fetch the journal entry with details and related accounts
+        $journal = JournalEntry::with('details.account')->findOrFail($id);
+
+        return Inertia::render('Journal/DetailsView', [
+            'journal' => $journal,
+        ]);
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit(string $id)
+    {
+        $journal = JournalEntry::with('details')->findOrFail($id);
+
+        if ($journal->transaction_date) {
+            $journal->transaction_date = Carbon::parse(
+                $journal->transaction_date
+            )->format('d-m-Y');
+        }
+        
+        $accounts = ChartOfAccount::where('is_active', 1)
+        ->orderBy('account_code')
+        ->get([
+            'id',
+            'account_code',
+            'account_name',
+            'account_type',
+            'parent_id'
+        ]);
+
+        return Inertia::render('Journal/Edit', [
+            'accounts' => $accounts,
+            //'voucher_no' => $this->generateJournalNo(),
+            'journal' => $journal,
+        ]);
+    }
+
+    /**
+     * Update the specified resource in storage.
+     */
+    public function update(Request $request, string $id)
+    {
+        $request->validate([
+            'voucher_no' => 'required|unique:journal_entries,voucher_no,' . $id,
+            'transaction_date' => 'required|date_format:d-m-Y',
+            'transaction_type' => 'required|string',
+            'description' => 'nullable|string',
+            'entries' => 'required|array|min:2',
+            'entries.*.account_id' => 'required|exists:chart_of_accounts,id',
+            'entries.*.debit' => 'nullable|numeric|min:0',
+            'entries.*.credit' => 'nullable|numeric|min:0',
+            'entries.*.remarks' => 'nullable|string'
+        ]);
+
+        $totalDebit  = collect($request->entries)->sum('debit');
+        $totalCredit = collect($request->entries)->sum('credit');
+
+        if ($totalDebit != $totalCredit) {
+            return back()->withErrors([
+                'entries' => 'Debit and Credit must be equal'
+            ]);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $journal = JournalEntry::findOrFail($id);
+
+            // Rollback previous balances
+            foreach ($journal->details as $oldDetail) {
+                $account = ChartOfAccount::find($oldDetail->account_id);
+                if (!$account) continue;
+
+                $balanceChange = 0;
+                switch ($account->account_type) {
+                    case 'Asset':
+                    case 'Expense':
+                        $balanceChange = ($oldDetail->credit ?? 0) - ($oldDetail->debit ?? 0);
+                        break;
+                    case 'Liability':
+                    case 'Equity':
+                    case 'Income':
+                        $balanceChange = ($oldDetail->debit ?? 0) - ($oldDetail->credit ?? 0);
+                        break;
+                }
+
+                $account->decrement('current_balance', -$balanceChange); // revert old balance
+            }
+
+            // Update journal entry
+            $journal->update([
+                'voucher_no'       => $request->voucher_no,
+                'transaction_date' => date('Y-m-d', strtotime($request->transaction_date)),
+                'transaction_type' => $request->transaction_type,
+                'description'      => $request->description,
+            ]);
+
+            // Delete old details
+            $journal->details()->delete();
+
+            // Add new details and update balances
+            foreach ($request->entries as $row) {
+                if (($row['debit'] ?? 0) == 0 && ($row['credit'] ?? 0) == 0) continue;
+
+                JournalEntryDetail::create([
+                    'journal_entry_id' => $journal->id,
+                    'account_id'       => $row['account_id'],
+                    'debit'            => $row['debit'] ?? 0,
+                    'credit'           => $row['credit'] ?? 0,
+                    'remarks'          => $row['remarks'] ?? null,
+                ]);
+
+                $account = ChartOfAccount::find($row['account_id']);
+                if (!$account) continue;
+
+                $debit  = $row['debit'] ?? 0;
+                $credit = $row['credit'] ?? 0;
+
+                $balanceChange = 0;
+                switch ($account->account_type) {
+                    case 'Asset':
+                    case 'Expense':
+                        $balanceChange = $debit - $credit;
+                        break;
+                    case 'Liability':
+                    case 'Equity':
+                    case 'Income':
+                        $balanceChange = $credit - $debit;
+                        break;
+                }
+
+                $account->increment('current_balance', $balanceChange);
+            }
+
+            DB::commit();
+
+            return redirect()
+                ->route('journal_entries')
+                ->with('success', 'Journal Entry updated successfully');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+
+            return back()->withErrors([
+                'error' => $e->getMessage()
+            ]);
+        }
+    }
+
+    /**
+     * Remove the specified resource from storage.
+     */
+    public function destroy(string $id)
+    {
+        DB::beginTransaction();
+
+        try {
+            $journal = JournalEntry::with('details')->findOrFail($id);
+
+            // Revert balances
+            foreach ($journal->details as $detail) {
+                $account = ChartOfAccount::find($detail->account_id);
+                if (!$account) continue;
+
+                $balanceChange = 0;
+                switch ($account->account_type) {
+                    case 'Asset':
+                    case 'Expense':
+                        $balanceChange = ($detail->debit ?? 0) - ($detail->credit ?? 0);
+                        break;
+                    case 'Liability':
+                    case 'Equity':
+                    case 'Income':
+                        $balanceChange = ($detail->credit ?? 0) - ($detail->debit ?? 0);
+                        break;
+                }
+
+                // Revert the previous change
+                $account->decrement('current_balance', $balanceChange);
+            }
+
+            // Delete details
+            $journal->details()->delete();
+
+            // Delete journal
+            $journal->delete();
+
+            DB::commit();
+
+            return redirect()
+                ->route('journal_entries')
+                ->with('success', 'Journal Entry deleted successfully');
+
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return back()->withErrors(['error' => $e->getMessage()]);
+        }
+    }
+}
