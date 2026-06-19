@@ -80,34 +80,22 @@ class InvoiceController extends Controller
 
     private function generateInvoiceNo()
     {
-        $today = Carbon::now();
+        $year = Carbon::now()->format('y');
+        $prefix = 'SINV-' . $year . '-';
 
-        $lastId = Invoice::max('id') ?? 0;
-        $serial = $lastId + 1;
+        $lastInvoice = Invoice::where('invoice_no', 'like', $prefix . '%')
+            ->orderBy('id', 'desc')
+            ->first();
 
-        return 'SINV-'
-            . $today->format('y')   // 26
-            . $today->format('m')   // 01
-            . $today->format('d')   // 18
-            . str_pad($serial, 3, '0', STR_PAD_LEFT);
-    }
+        if ($lastInvoice) {
+            $lastSerial = (int) substr($lastInvoice->invoice_no, -6);
+            $serial = $lastSerial + 1;
+        } else {
+            $serial = 1;
+        }
 
-    // private function generateJournalNo()
-    // {
-    //     $lastVoucher = JournalEntry::orderBy('voucher_no','desc')->value('voucher_no');
-
-    //     if ($lastVoucher) {
-
-    //         $lastNumber = (int) substr($lastVoucher, -4);
-    //         $newNumber  = $lastNumber + 1;
-
-    //     } else {
-
-    //         $newNumber = 1;
-    //     }
-
-    //     return 'JV-' . date('Y') . '-' . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
-    // }
+        return $prefix . str_pad($serial, 6, '0', STR_PAD_LEFT);
+    } 
 
     /**
      * Show the form for creating a new resource.

@@ -207,7 +207,7 @@ const billingCurrency = (currency) => {
     <Head title="Invoices List" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4"> 
+        <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
             <div class="bg-gray-200 shadow rounded-lg mb-2">
                 <div class="p-4">
                     <!-- Title -->
@@ -310,7 +310,7 @@ const billingCurrency = (currency) => {
                             <th class="px-4 py-2 border text-left">Total</th>
                             <th class="px-4 py-2 border text-left">Paid</th>
                             <th class="px-4 py-2 border text-left">Due</th>
-                            <th class="px-4 py-2 border">Due Date</th>
+                            <!-- <th class="px-4 py-2 border">Due Date</th> -->
                             <th class="px-4 py-2 border">Status</th>
                             <th class="px-4 py-2 border text-center">Actions</th>
                         </tr>
@@ -318,7 +318,7 @@ const billingCurrency = (currency) => {
 
                     <tbody>
                         <tr v-if="!props.invoices.data || props.invoices.data.length === 0">
-                            <td colspan="10" class="text-center py-4 text-red-600 font-medium">
+                            <td colspan="9" class="text-center py-4 text-red-600 font-medium">
                                 ⚠️ No data found
                             </td>
                         </tr>
@@ -340,7 +340,7 @@ const billingCurrency = (currency) => {
                             </td>
 
                             <td class="px-4 py-2 border text-gray-900">
-                                {{ dayjs(invoice.invoice_date).format('DD-MM-YYYY') }}
+                                {{ dayjs(invoice.invoice_date).format('MMMM D, YYYY') }}
                             </td>
 
                             <td class="px-4 py-2 border text-gray-900 text-center">
@@ -382,9 +382,9 @@ const billingCurrency = (currency) => {
 
                             </td>
 
-                            <td class="px-4 py-2 border text-red-900">
+                            <!-- <td class="px-4 py-2 border text-red-900">
                                 {{ dayjs(invoice.due_date).format('DD-MM-YYYY') }}
-                            </td>
+                            </td> -->
 
                             <!-- Status -->
                             <td class="px-4 py-2 border text-gray-900">

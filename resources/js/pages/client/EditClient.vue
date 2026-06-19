@@ -102,8 +102,8 @@ function submit() {
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <!-- Phone -->
                         <div class="grid gap-2">
-                            <Label for="phone" class="text-indigo-900 font-medium">Phone <span class="text-red-500">*</span></Label>
-                            <Input id="phone" type="text" required autocomplete="phone"
+                            <Label for="phone" class="text-indigo-900 font-medium">Phone <span class="text-red-500"></span></Label>
+                            <Input id="phone" type="text" autocomplete="phone"
                                 v-model="form.phone" class="bg-color border border-indigo-200 text-gray-900 placeholder-gray-400"  placeholder="Phone No" />
                             <InputError :message="errors.phone" />
                         </div>

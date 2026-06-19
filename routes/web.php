@@ -121,7 +121,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     Route::get('/client-outstanding', [ClientStatementController::class, 'index'])->name('clientOutstanding');
-    Route::get('/client-statement/{client}', [ClientStatementController::class, 'show'])->name('statement.show');
+    Route::get('/client-statement/{client}', [ClientStatementController::class, 'show'])->name('clientStatement');
     //Route::get('/pdf/{id}', [ClientStatementController::class, 'downloadPdf']);
 
 

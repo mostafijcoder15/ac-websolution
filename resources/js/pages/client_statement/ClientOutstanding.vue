@@ -199,7 +199,7 @@ function reset() {
                             </td>
                             <td class="px-4 py-2 border">
                                 <div class="flex items-center gap-2">
-                                     <Link :href="`client/show/${client.id}`">
+                                     <Link :href="`client-statement/${client.id}`">
                                         <button class="text-green-600 hover:text-green-800 rounded-md border border-green-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
                                         <Eye class="w-5 h-5" />
                                         </button>

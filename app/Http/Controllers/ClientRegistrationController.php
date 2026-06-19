@@ -70,7 +70,7 @@ class ClientRegistrationController extends Controller
             'name'                  => 'required|string|max:255',
             'attention'             => 'nullable|string|max:255',
             'email'                 => 'nullable|email|unique:clients,email',
-            'phone'                 => 'required|string|max:20',
+            'phone'                 => 'nullable|string|max:20',
             'client_type'           => 'required|in:Local,International',
             'address'               => 'required|string',
         ]);
@@ -111,7 +111,7 @@ class ClientRegistrationController extends Controller
             'name'                  => 'required|string|max:255',
             'attention'             => 'nullable|string|max:255',
             'email'                 => 'nullable|email|unique:clients,email,' . $id,
-            'phone'                 => 'required|string|max:20',
+            'phone'                 => 'nullable|string|max:20',
             'client_type'           => 'required|in:Local,International',
             'address'               => 'required|string',
         ]);

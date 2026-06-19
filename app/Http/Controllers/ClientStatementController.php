@@ -102,9 +102,42 @@ class ClientStatementController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        //
+        $activeTab = $request->get('tab', 'invoice');
+
+        $client = Client::withCount([
+            'invoices',
+            'payments'
+        ])->findOrFail($id);
+
+        $invoices = $client->invoices()
+            ->withSum('payments', 'amount')
+            ->latest()
+            ->paginate(2, ['*'], 'invoice_page')
+            ->withQueryString();
+
+
+        $invoices->getCollection()->transform(function ($invoice) {
+            $invoice->paid_amount = $invoice->payments_sum_amount;
+            $invoice->balance = $invoice->total_amount - $invoice->payments_sum_amount;
+
+            return $invoice;
+        });
+
+        $payments = $client->payments()
+            ->with('invoice')
+            ->latest()
+            ->paginate(1, ['*'], 'payment_page')
+            ->withQueryString();
+
+
+        return Inertia::render('client_statement/ClientStatement', [
+            'client' => $client,
+            'invoices' => $invoices,
+            'payments' => $payments,
+            'activeTab' => $activeTab,
+        ]);
     }
 
     /**
