@@ -6,7 +6,6 @@ import type { DefineComponent } from 'vue';
 import { createApp, h } from 'vue';
 import { initializeTheme } from './composables/useAppearance';
 import { ZiggyVue } from 'ziggy-js';
-import { Ziggy } from './ziggy';
 import 'vue3-toastify/dist/index.css';
 import { toast } from 'vue3-toastify';
 import 'flatpickr/dist/flatpickr.css'
@@ -32,7 +31,7 @@ createInertiaApp({
         app.use(plugin);
 
         // Register Ziggy for routing
-        app.use(ZiggyVue, Ziggy as any);
+        app.use(ZiggyVue);
 
         // Register toast globally
         app.config.globalProperties.$toast = toast;

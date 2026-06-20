@@ -12,6 +12,7 @@ class Client extends Model
         'email',
         'phone',
         'address',
+        'note',
         'client_type',
         'status',
     ];

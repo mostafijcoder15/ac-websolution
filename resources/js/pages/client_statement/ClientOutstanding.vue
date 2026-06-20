@@ -25,6 +25,12 @@ const props = defineProps({
         type: Array,
         default: () => []
     },
+
+    clientList: {
+        type: Array,
+        default: () => []
+    },
+
     filters: {
         type: Object,
         default: () => ({})
@@ -42,15 +48,19 @@ const props = defineProps({
 
 const form = useForm({
     search: props.filters?.search || '',
-    //client_type: props.filters?.client_type || '',
+    client_id: props.filters?.client_id || '',
 })
 
 function filter() {
     form.get('/client-outstanding')
 }
 
+ 
+
 function reset() {
-    form.reset()
+    form.search = ''
+    form.client_id = ''
+
     router.get('/client-outstanding')
 }
 
@@ -73,11 +83,32 @@ function reset() {
                     <form  @submit.prevent="filter" class="space-y-6">
                         <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
 
-                            <div class="md:col-span-8">
+                            <div class="md:col-span-4">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                    Client
+                                </label>
+
+                                <select
+                                    v-model="form.client_id"
+                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2 text-sm text-gray-900"
+                                >
+                                    <option value="">All Clients</option>
+
+                                    <option
+                                        v-for="client in props.clientList"
+                                        :key="client.id"
+                                        :value="client.id"
+                                    >
+                                        {{ client.name }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="md:col-span-6">
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Search</label>
                                 <input v-model="form.search"
                                     type="text"
-                                    placeholder="Search by name, phone or email"
+                                    placeholder="Search by phone or email"
                                     class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
                                     text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-50"
                                     />
@@ -145,8 +176,7 @@ function reset() {
                             Sl
                         </th>
                         <th class="px-4 py-2 border">Name</th>
-                        <th class="px-4 py-2 border">Email</th>
-                        <th class="px-4 py-2 border">Phone</th>
+                        <th class="px-4 py-2 border">Contact</th>
                         <th class="px-4 py-2 border text-right">Total Invoice </th>
                         <th class="px-4 py-2 border text-right">Paid </th>
                         <th class="px-4 py-2 border text-right">Due </th>
@@ -160,17 +190,17 @@ function reset() {
                             </td>
                         </tr>
                         <!-- Row -->
-                        <tr v-for="(client,index) in props.clients.data" :key="client.id" class="hover:bg-gray-50" v-else>
+                        <tr v-for="(client,index) in props.clients.data" :key="client.id"  :class="[
+                                'hover:bg-gray-50',
+                                client.total_due > 0 ? 'bg-red-50' : ''
+                            ]"  v-else>
                             <td class="px-4 py-3 border text-gray-900">
                                 {{ index + 1 }}
                             </td>
                             <td class="px-4 py-3 border">
                                 <div class="font-medium text-gray-900">{{ client.name }}</div>
                                 <span
-                                    class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium"
-                                    :class="client.client_type == 'Local'
-                                        ? 'border-purple-200 bg-purple-50 text-purple-700'
-                                        : 'border-indigo-200 bg-indigo-50 text-indigo-700'"
+                                    class="text-gray-400 text-xs font-medium"
                                     >
                                     {{ client.client_type == 'Local' ? 'Local' : 'International' }}
                                 </span>
@@ -178,15 +208,10 @@ function reset() {
                             <td class="px-4 py-2 border">
                                 <div>
                                     <div class="font-medium text-gray-900">{{ client.email }}</div>
-                                    <!-- <div class="text-xs text-gray-500">{{ client.phone }}</div> -->
-                                </div>
-                            </td>
-                            <td class="px-4 py-2 border">
-                                <div>
-                                    <!-- <div class="font-medium text-gray-900">{{ client.email }}</div> -->
                                     <div class="text-xs text-gray-500">{{ client.phone }}</div>
                                 </div>
                             </td>
+
                             <td class="px-4 py-2 border text-gray-900 text-right">
                                 <div class="font-medium text-gray-900" v-if="client.total_invoice > 0">{{ parseFloat(client.total_invoice || 0).toFixed(2) }}</div>
                             </td>

@@ -152,7 +152,7 @@ const showBankColumn = computed(() => {
                     </p>
                 </div>
             </div>
-            <div class="h-[3px] bg-[#0b3d91] rounded"></div>
+            <div class="h-[1px] bg-[#dddddd] rounded"></div>
 
             <!-- Bill To + Invoice Details -->
 

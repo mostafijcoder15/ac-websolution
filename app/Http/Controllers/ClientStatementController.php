@@ -22,10 +22,15 @@ class ClientStatementController extends Controller
             'invoices.payments'
         ])->whereHas('invoices');
 
+        // Client Filter
+        if ($request->filled('client_id')) {
+            $query->where('id', $request->client_id);
+        }
+
         // Search Client
         if ($request->filled('search')) {
             $query->where(function ($q) use ($request) {
-                $q->where('name', 'like', '%' . $request->search . '%')
+                $q->where('phone', 'like', '%' . $request->search . '%')
                     ->orWhere('phone', 'like', '%' . $request->search . '%')
                     ->orWhere('email', 'like', '%' . $request->search . '%');
             });
@@ -72,9 +77,15 @@ class ClientStatementController extends Controller
             ];
         });
 
+         $clientList = Client::orderBy('name')
+            ->select('id', 'name')
+            ->whereHas('invoices')
+            ->get();
+
         return Inertia::render('client_statement/ClientOutstanding',[
             'clients' => $clients,
-            'filters' => $request->only(['search']),
+            'clientList' => $clientList,
+            'filters' => $request->only(['search', 'client_id']),
             'summary' => [
                 'total_invoice_amount' => $totalInvoiceAmount,
                 'total_paid_amount'    => $totalPaidAmount,
@@ -114,7 +125,7 @@ class ClientStatementController extends Controller
         $invoices = $client->invoices()
             ->withSum('payments', 'amount')
             ->latest()
-            ->paginate(2, ['*'], 'invoice_page')
+            ->paginate(10, ['*'], 'invoice_page')
             ->withQueryString();
 
 
@@ -128,8 +139,14 @@ class ClientStatementController extends Controller
         $payments = $client->payments()
             ->with('invoice')
             ->latest()
-            ->paginate(1, ['*'], 'payment_page')
+            ->paginate(10, ['*'], 'payment_page')
             ->withQueryString();
+
+        $totalInvoiceAmount = $client->invoices()->sum('total_amount');
+
+        $totalPaidAmount = $client->payments()->sum('amount');
+
+        $totalDueAmount = $totalInvoiceAmount - $totalPaidAmount;
 
 
         return Inertia::render('client_statement/ClientStatement', [
@@ -137,23 +154,49 @@ class ClientStatementController extends Controller
             'invoices' => $invoices,
             'payments' => $payments,
             'activeTab' => $activeTab,
+            'totalInvoiceAmount' => $totalInvoiceAmount,
+            'totalPaidAmount' => $totalPaidAmount,
+            'totalDueAmount' => $totalDueAmount,
         ]);
     }
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id)
+    public function updateClient(Request $request, string $id)
     {
-        //
+        $client = Client::find($id);
+
+        $validated = $request->validate([
+            'name'                  => 'required|string|max:255',
+            'attention'             => 'nullable|string|max:255',
+            'email'                 => 'nullable|email|unique:clients,email,' . $id,
+            'phone'                 => 'nullable|string|max:20',
+            'client_type'           => 'required|in:Local,International',
+            'address'               => 'required|string',
+        ]);
+
+        // Update user
+        $client->update($validated);
+
+        return redirect()->back()
+            ->with('success', 'Client updated successfully!');
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id)
+    public function updateNote(Request $request, Client $client)
     {
-        //
+        $request->validate([
+            'note' => 'nullable|string'
+        ]);
+
+        $client->update([
+            'note' => $request->note
+        ]);
+
+        return back();
     }
 
     /**

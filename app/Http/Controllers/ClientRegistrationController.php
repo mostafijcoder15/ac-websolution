@@ -123,6 +123,8 @@ class ClientRegistrationController extends Controller
             ->with('success', 'Client updated successfully!');
     }
 
+     
+
     /**
      * Remove the specified resource from storage.
      */

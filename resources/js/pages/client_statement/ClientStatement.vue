@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
 import { clientOutstanding } from '@/routes';
-import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { type BreadcrumbItem } from '@/types';
-//import Swal from 'sweetalert2'
-import { Head, Link, useForm, usePage} from '@inertiajs/vue3';
+import { toast } from 'vue3-toastify'
+import { Head, Link, usePage, useForm} from '@inertiajs/vue3';
 import { MapPin, Phone, Mail, Contact } from 'lucide-vue-next'
-//import { Edit, Trash2, Eye , BadgeDollarSign, FileDown} from 'lucide-vue-next'
+import {  Eye } from 'lucide-vue-next'
+import BaseModal from '@/components/ui/BaseModal.vue'
+import ClientEditForm from '@/pages/client_statement/Partials/ClientEditModalForm.vue'
 import dayjs from "dayjs";
 const page = usePage();
 const auth_user = page.props.auth.user
@@ -34,20 +36,55 @@ const props = defineProps({
         default: () => []
     },
 
-    activeTab: String
+    activeTab: String,
+    totalInvoiceAmount: Number,
+    totalPaidAmount: Number,
+    totalDueAmount: Number,
 });
 
 const totalInvoices = computed(() => props.client.invoices_count || 0)
 const totalPayments = computed(() => props.client.payments_count || 0)
 
+const note = ref(props.client.note || '')
 
-
-const note = ref('Preferred contact via email.')
-const editableNote = ref('')
 const isEditingNote = ref(false)
 
+const showModal = ref(false)
+const selectedClient = ref(null)
+
+const noteForm = useForm({
+    note: props.client.note || ''
+})
+
+function openEditModal(client: any) {
+    selectedClient.value = client
+    showModal.value = true
+}
+
+function handleSuccess() {
+    showModal.value = false
+
+    toast.success('Client updated successfully')
+}
+
+const saveNote = () => {
+
+    noteForm.put(
+        route('client-statement.update-note', props.client.id),
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                note.value = noteForm.note
+                isEditingNote.value = false
+
+                toast.success('Note updated successfully')
+            }
+        }
+    )
+}
+
 const editNote = () => {
-    editableNote.value = note.value
+    noteForm.note = note.value
     isEditingNote.value = true
 }
 
@@ -55,16 +92,7 @@ const cancelEdit = () => {
     isEditingNote.value = false
 }
 
-const saveNote = async () => {
 
-    // API Call Here
-    // await axios.post('/api/client/note', {
-    //     note: editableNote.value
-    // })
-
-    note.value = editableNote.value
-    isEditingNote.value = false
-}
 
 
 
@@ -236,7 +264,7 @@ function paginatedUrl(url) {
                                 <!-- Email -->
                                 <div class="flex items-start gap-3" v-if="client.email">
                                     <div class="p-2 rounded-lg bg-indigo-50">
-                                        <Contact class="w-5 h-5 text-indigo-600" />
+                                        <Mail class="w-5 h-5 text-indigo-600" />
                                     </div>
 
                                     <div>
@@ -328,7 +356,7 @@ function paginatedUrl(url) {
                                 <!-- View Mode -->
                                 <div v-if="!isEditingNote">
                                     <p class="text-sm text-gray-600">
-                                        {{ note }}
+                                        {{ noteForm.note }}
                                     </p>
                                 </div>
 
@@ -336,9 +364,9 @@ function paginatedUrl(url) {
                                 <div v-else>
 
                                     <textarea
-                                        v-model="editableNote"
+                                        v-model="noteForm.note"
                                         rows="4"
-                                        class="w-full rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                                        class="w-full text-gray-900 p-2 rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                                     ></textarea>
 
                                     <div class="flex justify-end gap-2 mt-3">
@@ -352,7 +380,8 @@ function paginatedUrl(url) {
 
                                         <button
                                             @click="saveNote"
-                                            class="px-4 py-2 bg-blue-900 text-white rounded-lg hover:bg-blue-800"
+                                            :disabled="noteForm.processing"
+                                            class="px-4 py-2 bg-blue-900 text-white rounded-lg"
                                         >
                                             Save
                                         </button>
@@ -364,7 +393,7 @@ function paginatedUrl(url) {
                             </div>
 
                             <!-- Button -->
-                            <button
+                            <button @click="openEditModal(client)"
                                 class="w-full mt-6 bg-blue-900 hover:bg-blue-800 text-white font-medium py-3 rounded-xl transition"
                             >
                                 Edit Client
@@ -377,29 +406,7 @@ function paginatedUrl(url) {
                 <div class="col-span-12 lg:col-span-9">
                     <!-- Tabs -->
                     <div class="border-b">
-                        <!-- <div class="flex gap-3 mb-6">
 
-                            <button
-                                @click="setTab('invoice')"
-                                :class="activeTab === 'invoice'
-                                    ? 'bg-blue-900 text-white'
-                                    : 'bg-white border text-gray-700'"
-                                class="px-4 py-2 rounded"
-                            >
-                                Invoices
-                            </button>
-
-                            <button
-                                @click="setTab('payment')"
-                                :class="activeTab === 'payment'
-                                    ? 'bg-blue-900 text-white'
-                                    : 'bg-white border text-gray-700'"
-                                class="px-4 py-2 rounded"
-                            >
-                                Payments
-                            </button>
-
-                        </div> -->
                         <div class="flex">
                             <button
                                 @click="setTab('invoice')"
@@ -427,17 +434,62 @@ function paginatedUrl(url) {
                         </div>
                     </div>
 
+                    <!-- Financial Summary -->
+                    <div class="mt-6">
+                        <p class="text-xs uppercase tracking-wide text-gray-400 mb-3">
+                            Financial Summary
+                        </p>
+
+                        <div class="grid grid-cols-3 gap-2">
+
+                            <!-- Total Invoice -->
+                            <div class="rounded-xl bg-blue-50 border border-blue-100 p-3 text-center">
+                                <p class="text-[11px] text-gray-500 mb-1">
+                                    Invoice
+                                </p>
+
+                                <p class="text-sm font-bold text-blue-700">
+                                    {{ Number(totalInvoiceAmount).toFixed(2) }}
+                                </p>
+                            </div>
+
+                            <!-- Total Paid -->
+                            <div class="rounded-xl bg-green-50 border border-green-100 p-3 text-center">
+                                <p class="text-[11px] text-gray-500 mb-1">
+                                    Paid
+                                </p>
+
+                                <p class="text-sm font-bold text-green-700">
+                                    {{ Number(totalPaidAmount).toFixed(2) }}
+                                </p>
+                            </div>
+
+                            <!-- Total Due -->
+                            <div class="rounded-xl bg-red-50 border border-red-100 p-3 text-center">
+                                <p class="text-[11px] text-gray-500 mb-1">
+                                    Due
+                                </p>
+
+                                <p class="text-sm font-bold text-red-700">
+                                    {{ Number(totalDueAmount).toFixed(2) }}
+                                </p>
+                            </div>
+
+                        </div>
+                    </div>
+
                     <!-- Invoice Tab -->
                     <div v-if="activeTab === 'invoice'" class="p-6">
 
                         <div class="flex justify-between items-center mb-6">
                             <h2 class="text-2xl font-bold text-blue-900">Invoices</h2>
-
-                            <button
-                                class="bg-blue-900 text-white px-5 py-3 rounded-lg hover:bg-blue-700"
-                            >
-                                + New Invoice
-                            </button>
+                             <Link :href="route('invoice.create')">
+                                <button
+                                    class="bg-blue-900 text-white px-5 py-3 rounded-lg hover:bg-blue-700"
+                                >
+                                    + New Invoice
+                                </button>
+                            </Link>
                         </div>
 
                         <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -451,12 +503,13 @@ function paginatedUrl(url) {
                                         <th class="p-3 border text-right">Paid</th>
                                         <th class="p-3 border text-right">Balance</th>
                                         <th class="p-3 border text-left">Status</th>
+                                        <th class="p-3 border text-left">Action</th>
                                     </tr>
                                 </thead>
 
                                 <tbody>
                                     <tr v-if="!props.invoices.data || props.invoices.data.length === 0">
-                                        <td colspan="6" class="text-center py-4 text-red-600 font-medium">
+                                        <td colspan="7a" class="text-center py-4 text-red-600 font-medium">
                                         ⚠️ No invoice data found
                                         </td>
                                     </tr>
@@ -465,7 +518,11 @@ function paginatedUrl(url) {
                                         :key="invoice.id"
                                         class="border-t"
                                     >
-                                        <td class="p-3 border font-semibold text-gray-900">{{ invoice.invoice_no }}</td>
+                                        <td class="p-3 border font-semibold text-gray-900">
+                                            <Link :href="route('invoice.show', invoice.id)">
+                                                {{ invoice.invoice_no }}
+                                            </Link>
+                                        </td>
                                         <td class="p-3 border text-gray-600">{{ dayjs(invoice.invoice_date).format('MMMM D, YYYY') }}</td>
                                         <!-- <td class="p-3 border text-gray-900">{{ dayjs(invoice.due_date).format('MMMM D, YYYY') }}</td> -->
                                         <td class="p-3 border text-gray-900 text-right">
@@ -510,6 +567,15 @@ function paginatedUrl(url) {
                                                 {{ statusLabel(invoice.status) }}
                                             </span>
                                         </td>
+                                        <td class="px-4 py-2 border">
+                                            <div class="flex items-center gap-2">
+                                                <Link :href="route('invoice.show', invoice.id)">
+                                                    <button class="text-green-600 hover:text-green-800 rounded-md border border-green-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
+                                                    <Eye class="w-5 h-5" />
+                                                    </button>
+                                                </Link>
+                                            </div>
+                                        </td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -546,11 +612,11 @@ function paginatedUrl(url) {
                         <div class="flex justify-between items-center mb-6">
                             <h2 class="text-2xl font-bold text-blue-900">Payments</h2>
 
-                            <button
+                            <!-- <button
                                 class="border border-blue-600 text-blue-600 px-5 py-3 rounded-lg"
                             >
                                 Download Report
-                            </button>
+                            </button> -->
                         </div>
 
                         <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -635,6 +701,17 @@ function paginatedUrl(url) {
 
             </div>
         </div>
+        <BaseModal
+            :show="showModal"
+            title="Edit Client"
+            @close="showModal = false"
+        >
+            <ClientEditForm
+                :client="selectedClient"
+                @success="handleSuccess"
+                @close="showModal = false"
+            />
+        </BaseModal>
     </AppLayout>
 </template>
 
