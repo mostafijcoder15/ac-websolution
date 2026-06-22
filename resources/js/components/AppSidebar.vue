@@ -1,4 +1,242 @@
 <script setup lang="ts">
+import NavMain from '@/components/NavMain.vue';
+import {
+    Sidebar,
+    SidebarContent,
+    SidebarHeader,
+    SidebarMenu,
+    SidebarMenuButton,
+    SidebarMenuItem,
+} from '@/components/ui/sidebar';
+import {
+    dashboard,
+    client,
+    users,
+    logout,
+    change_password,
+    service_category,
+    purchase,
+    bank,
+    chart_of_accounts,
+    journal_entries,
+    ledger_report,
+    loan,
+    invoice,
+    index as paymentReport,
+    clientOutstanding,
+} from '@/routes';
+import { type NavItem } from '@/types';
+import { Link } from '@inertiajs/vue3';
+import {
+    LayoutGrid,
+    BadgeCheck,
+    Users,
+    LogOut as LogoutIcon,
+    Lock,
+    Settings,
+    LucideShoppingBag,
+    TrendingUp,
+    BookOpen,
+    BarChart,
+    Landmark,
+    Store,
+    BarChart3,
+    FileBarChart,
+    UsersRound,
+    Building2,
+    Award,
+    BriefcaseBusiness,
+} from 'lucide-vue-next';
+import AppLogo from './AppLogo.vue';
+
+const mainNavItems: NavItem[] = [
+    {
+        title: 'Dashboard',
+        href: dashboard(),
+        icon: LayoutGrid,
+    },
+    {
+        title: 'Clients',
+        href: client(),
+        icon: BadgeCheck,
+    },
+    {
+        title: 'Vendor',
+        href: '/vendor',
+        icon: Store,
+    },
+    {
+        title: 'Settings',
+        href: service_category(),
+        icon: Settings,
+        matchPaths: ['/category', '/items'],
+    },
+
+    // ── Bank Settings — stays active on both /bank and /bank-branch tabs ──
+    {
+        title: 'Bank Settings',
+        href: bank(),           // default tab: /bank
+        icon: Settings,
+        matchPaths: ['/bank', '/bank-branch'],  // also active on Branch tab
+    },
+    // ─────────────────────────────────────────────────────────────────────
+
+    {
+        title: 'Finance Management',
+        href: loan(),
+        icon: Landmark,
+        matchPaths: ['/loan', '/microfinance-institute', '/investor'],
+    },
+    {
+        title: 'Purchase',
+        href: purchase(),
+        icon: LucideShoppingBag,
+    },
+    {
+        title: 'Sales Invoice',
+        href: invoice(),
+        icon: TrendingUp,
+    },
+    {
+        title: 'Client Report',
+        href: clientOutstanding(),
+        icon: FileBarChart,
+    },
+    {
+        title: 'Payment Report',
+        href: paymentReport(),
+        icon: BarChart3,
+    },
+    {
+        title: 'Chart of Account',
+        href: chart_of_accounts(),
+        icon: Settings,
+    },
+    {
+        title: 'Journal Entries',
+        href: journal_entries(),
+        icon: BookOpen,
+    },
+    {
+        title: 'Account Reports',
+        href: ledger_report(),
+        icon: BarChart,
+        matchPaths: ['/reports/ledger', '/reports/trial-balance', '/reports/profit-loss', '/reports/balance-sheet'],
+    },
+
+    // ── HR collapsible group ─────────────────────────────────────────────
+    {
+        title: 'Employee Management',
+        href: '/hr',
+        icon: UsersRound,
+        children: [
+            {
+                title: 'Department',
+                href: '/hr/department',
+                icon: Building2,
+            },
+            {
+                title: 'Designation',
+                href: '/hr/designation',
+                icon: Award,
+            },
+            {
+                title: 'Employee',
+                href: '/hr/employee',
+                icon: Users,
+            },
+        ],
+    },
+
+    {
+        title: 'Leave Management',
+        href: '/leave',
+        icon: UsersRound,
+        children: [
+            {
+                title: 'Leave Type',
+                href: '/leave-type',
+                icon: Building2,
+            },
+            {
+                title: 'Designation',
+                href: '/hr/designation',
+                icon: Award,
+            },
+            {
+                title: 'Employee',
+                href: '/hr/employee',
+                icon: Users,
+            },
+        ],
+    },
+
+    {
+        title: 'Payroll',
+        href: '/payroll',
+        icon: BriefcaseBusiness,
+        children: [
+            {
+                title: 'Department',
+                href: '/payroll/department',
+                icon: Building2,
+            },
+            {
+                title: 'Designation',
+                href: '/payroll/designation',
+                icon: Award,
+            },
+            {
+                title: 'Employee',
+                href: '/payroll/employee',
+                icon: Users,
+            },
+        ],
+    },
+    // ────────────────────────────────────────────────────────────────────
+
+    {
+        title: 'Admin Users',
+        href: users(),
+        icon: Users,
+    },
+    {
+        title: 'Change Password',
+        href: change_password(),
+        icon: Lock,
+    },
+    {
+        title: 'Log out',
+        href: logout(),
+        icon: LogoutIcon,
+    },
+];
+</script>
+
+<template>
+    <Sidebar collapsible="icon" variant="inset" class="bg-gray-700">
+        <SidebarHeader class="bg-gray-100 px-6">
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton size="lg" as-child>
+                        <Link :href="dashboard()">
+                            <AppLogo />
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarHeader>
+
+        <SidebarContent class="bg-gray-700">
+            <NavMain :items="mainNavItems" class="text-white mt-5" />
+        </SidebarContent>
+    </Sidebar>
+    <slot />
+</template>
+
+
+
+<!-- <script setup lang="ts">
 // import NavFooter from '@/components/NavFooter.vue';
 import NavMain from '@/components/NavMain.vue';
 // import NavUser from '@/components/NavUser.vue';
@@ -159,4 +397,4 @@ const mainNavItems: NavItem[] = [
 
     </Sidebar>
     <slot />
-</template>
+</template> -->

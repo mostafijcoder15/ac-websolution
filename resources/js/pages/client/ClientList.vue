@@ -7,7 +7,8 @@ import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
 import { Head, Link, router, usePage, useForm} from '@inertiajs/vue3';
 import { Edit, Trash2, Eye } from 'lucide-vue-next'
-// import { route } from 'ziggy-js';
+import type { Paginator } from '@/types/pagination';
+
 
 const page = usePage();
 const auth_user = page.props.auth.user
@@ -20,16 +21,26 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const props = defineProps({
-    clientList: {
-        type: Array,
-        default: () => []
-    },
-    filters: {
-        type: Object,
-        default: () => ({})
-    },
-});
+interface Client {
+    id: number
+    name: string
+    email: string
+    phone: string
+    address?: string
+    attention?: string
+    client_type: 'Local' | 'International'
+}
+
+interface Filters {
+    search?: string
+    client_type?: string
+}
+
+const props = defineProps<{
+    clientList: Paginator<Client>
+    filters: Filters
+}>()
+
 
 const form = useForm({
     search: props.filters?.search || '',

@@ -42,18 +42,13 @@ const tabs = [
 ]
 
 /**
- * Determine active tab
- * - Exact match
- * - Allow child routes
- * - Ignore query params (?page=2)
+ * Tab active detection — plain path comparison only,
+ * no startsWith to avoid /bank matching /bank-branch.
  */
 const isActive = (href: string): boolean => {
-  const currentPath = page.url.split('?')[0]
-
-  return (
-    currentPath === href ||
-    currentPath.startsWith(href + '/')
-  )
+    const currentPath = page.url.split('?')[0].replace(/\/$/, '')
+    const target = href.replace(/\/$/, '')
+    return currentPath === target || currentPath.startsWith(target + '/')
 }
 </script>
 

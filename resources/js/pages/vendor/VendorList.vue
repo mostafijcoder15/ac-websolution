@@ -9,6 +9,7 @@ import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
 import { Head, Link, router} from '@inertiajs/vue3';
 import { Edit, Trash2 } from 'lucide-vue-next'
+import type { Paginator } from '@/types/pagination';
 
 import BaseModal from '@/components/ui/BaseModal.vue'
 import CreateModalForm from '@/pages/vendor/Partials/CreateModalForm.vue'
@@ -21,19 +22,32 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
+interface Vendor {
+    id: number
+    name: string
+    email: string
+    phone: string
+    address: string
+    status: number
+    country?: { id: number; name: string }
+}
+
+interface Country {
+    id: number
+    name: string
+}
+
+// ✅ vendorData is Paginator<Vendor>, not Array
 const props = defineProps<{
-    vendorData: Array<any>;
-    countries: Array<{
-        id: number;
-        name: string;
-    }>;
-}>();
+    vendorData: Paginator<Vendor>
+    countries: Country[]
+}>()
 
 /* ---------------- Modal State ---------------- */
 const countries = props.countries
 const showModal = ref(false)
 const isEditMode = ref(false)
-const selectedVendor = ref<any>(null)
+const selectedVendor = ref<Vendor | null>(null)
 
 /* ---------------- Create ---------------- */
 function openCreateModal() {

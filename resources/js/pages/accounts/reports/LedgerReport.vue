@@ -18,41 +18,84 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const props = defineProps({
-    accounts: {
-        type: Array,
-        default: () => []
-    },
-    account: {
-        type: Object,
-        default: null
-    },
-    ledger: {
-        type: Array,
-        default: () => []
-    },
-    opening_balance: {
-        type: Number,
-        default: 0
-    },
-    closing_balance: {
-        type: Number,
-        default: 0
-    },
-    summary: {
-        type: Object,
-        default: () => ({
-            total_debit: 0,
-            total_credit: 0,
-            total_transactions: 0,
-            net_change: 0
-        })
-    },
-    filters: {
-        type: Object,
-        default: () => ({})
-    }
-});
+// const props = defineProps({
+//     accounts: {
+//         type: Array,
+//         default: () => []
+//     },
+//     account: {
+//         type: Object,
+//         default: null
+//     },
+//     ledger: {
+//         type: Array,
+//         default: () => []
+//     },
+//     opening_balance: {
+//         type: Number,
+//         default: 0
+//     },
+//     closing_balance: {
+//         type: Number,
+//         default: 0
+//     },
+//     summary: {
+//         type: Object,
+//         default: () => ({
+//             total_debit: 0,
+//             total_credit: 0,
+//             total_transactions: 0,
+//             net_change: 0
+//         })
+//     },
+//     filters: {
+//         type: Object,
+//         default: () => ({})
+//     }
+// });
+
+interface Account {
+    id: number
+    account_name: string
+    account_type: string
+    parent_id?: number | null
+}
+
+interface LedgerTransaction {
+    voucher_no: string
+    date: string
+    type: string
+    description?: string
+    debit: number
+    credit: number
+    balance: number
+}
+
+interface Summary {
+    total_debit: number | string
+    total_credit: number | string
+    total_transactions: number
+    net_change: number | string
+}
+
+interface Filters {
+    account_id?: number | string | null
+    from_date?: string | null
+    to_date?: string | null
+}
+
+// ── Props ─────────────────────────────────────────────────────────────────────
+
+const props = defineProps<{
+    accounts: Account[]
+    account: Account | null
+    ledger: LedgerTransaction[]
+    opening_balance: number | string   // ✅ Laravel returns "500000.00" (string)
+    closing_balance: number | string   // ✅ same
+    summary: Summary
+    filters: Filters
+}>()
+
 
 const form = useForm({
     account_id: props.filters.account_id ?? props.account.id,
@@ -352,7 +395,7 @@ const transactionTypeLabel = (type) => {
                 <div class="bg-white rounded-lg p-4 shadow-sm">
                 <p class="text-sm text-gray-600">Total Credit</p>
                 <p class="text-2xl font-bold text-green-600">
-                    {{ formatCurrency(summary.total_credit, null, false) }} 
+                    {{ formatCurrency(summary.total_credit, null, false) }}
                 </p>
                 </div>
 

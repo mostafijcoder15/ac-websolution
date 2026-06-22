@@ -4,6 +4,7 @@ import { clientOutstanding } from '@/routes';
 // import { reactive } from 'vue';
 // import axios from 'axios';
 import { type BreadcrumbItem } from '@/types';
+import type { Paginator } from '@/types/pagination';
 
 import { Head, Link, router, usePage, useForm} from '@inertiajs/vue3';
 import { Eye } from 'lucide-vue-next'
@@ -20,31 +21,35 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const props = defineProps({
-    clients: {
-        type: Array,
-        default: () => []
-    },
+interface Client {
+    id: number
+    name: string
+    email: string
+    phone: string
+    client_type: string
+    total_invoice: number
+    total_paid: number
+    total_due: number
+}
 
-    clientList: {
-        type: Array,
-        default: () => []
-    },
+interface ClientListItem {
+    id: number
+    name: string
+}
 
+const props = defineProps<{
+    clients: Paginator<Client>       // ✅ Object with .data, .links, .total etc.
+    clientList: ClientListItem[]     // ✅ plain array — just a dropdown list
     filters: {
-        type: Object,
-        default: () => ({})
-    },
-
-     summary: {
-        type: Object,
-        default: () => ({
-            total_invoice_amount: 0,
-            total_paid_amount: 0,
-            total_due_amount: 0
-        })
+        search?: string
+        client_id?: string | number
     }
-});
+    summary: {
+        total_invoice_amount: number
+        total_paid_amount: number
+        total_due_amount: number
+    }
+}>()
 
 const form = useForm({
     search: props.filters?.search || '',
@@ -55,7 +60,7 @@ function filter() {
     form.get('/client-outstanding')
 }
 
- 
+
 
 function reset() {
     form.search = ''

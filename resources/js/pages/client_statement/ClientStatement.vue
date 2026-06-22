@@ -9,6 +9,7 @@ import { MapPin, Phone, Mail, Contact } from 'lucide-vue-next'
 import {  Eye } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import ClientEditForm from '@/pages/client_statement/Partials/ClientEditModalForm.vue'
+import type { Paginator } from '@/types/pagination';
 import dayjs from "dayjs";
 const page = usePage();
 const auth_user = page.props.auth.user
@@ -20,27 +21,55 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const props = defineProps({
-    client: {
-        type: Object,
-        default: () => ({})
-    },
+  
 
-    invoices: {
-        type: Array,
-        default: () => []
-    },
+interface Invoice {
+    id: number
+    invoice_no: string
+    invoice_date: string
+    due_date: string
+    total_amount: number | string
+    paid_amount: number | string
+    balance: number | string
+    currency: string
+    status: string
+}
 
-    payments: {
-        type: Array,
-        default: () => []
-    },
+interface Payment {
+    id: number
+    payment_date: string
+    amount: number | string
+    payment_method: string
+    invoice?: {
+        invoice_no: string
+        currency: string
+    }
+}
 
-    activeTab: String,
-    totalInvoiceAmount: Number,
-    totalPaidAmount: Number,
-    totalDueAmount: Number,
-});
+interface Client {
+    id: number
+    name: string
+    email?: string
+    phone?: string
+    address?: string
+    attention?: string
+    note?: string
+    invoices_count?: number
+    payments_count?: number
+    [key: string]: any
+}
+
+// ── Props ────────────────────────────────────────────────────────────────────
+
+const props = defineProps<{
+    client: Client
+    invoices: Paginator<Invoice>        // ✅ was Array
+    payments: Paginator<Payment>        // ✅ was Array
+    activeTab?: string
+    totalInvoiceAmount: number | string // ✅ Laravel returns decimal string e.g. "7875.00"
+    totalPaidAmount: number | string    // ✅ same
+    totalDueAmount: number | string
+}>()
 
 const totalInvoices = computed(() => props.client.invoices_count || 0)
 const totalPayments = computed(() => props.client.payments_count || 0)
@@ -509,7 +538,7 @@ function paginatedUrl(url) {
 
                                 <tbody>
                                     <tr v-if="!props.invoices.data || props.invoices.data.length === 0">
-                                        <td colspan="7a" class="text-center py-4 text-red-600 font-medium">
+                                        <td colspan="7" class="text-center py-4 text-red-600 font-medium">
                                         ⚠️ No invoice data found
                                         </td>
                                     </tr>

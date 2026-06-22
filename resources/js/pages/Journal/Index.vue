@@ -8,6 +8,8 @@ import Swal from 'sweetalert2'
 import { Head, Link, router} from '@inertiajs/vue3';
 import { Edit, Trash2, Eye } from 'lucide-vue-next'
 import dayjs from "dayjs";
+
+import type { Paginator } from '@/types/pagination';
 // import { route } from 'ziggy-js';
 
 //const page = usePage();
@@ -21,9 +23,19 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
+interface Journal {
+    id: number
+    voucher_no: string
+    transaction_type: string
+    transaction_date: string
+    total_debit: number | string
+    total_credit: number | string
+}
+
+
 const props = defineProps<{
-    journals: Array<any>;
-}>();
+    journals: Paginator<Journal>
+}>()
 
 // const filters = reactive({
 //   name: props.filters?.name || "",
