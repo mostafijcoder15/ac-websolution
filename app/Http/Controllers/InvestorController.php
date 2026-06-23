@@ -79,7 +79,7 @@ class InvestorController extends Controller
         $investor->update($validated);
 
         return redirect()->back()
-            ->with('success', 'Investor created successfully!');
+            ->with('success', 'Investor updated successfully!');
     }
 
     public function investorSetupStatus($id)

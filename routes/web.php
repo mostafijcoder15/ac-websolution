@@ -27,6 +27,7 @@ use App\Http\Controllers\MicrofinanceInstituteController;
 use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ClientStatementController;
+use App\Http\Controllers\DepartmentController;
 
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -256,6 +257,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/reports/trial-balance', [TrialBalanceController::class, 'index'])->name('trail_balance');
     Route::get('/reports/profit-loss', [ProfitLossController::class, 'index'])->name('profit_loss');
     Route::get('/reports/balance-sheet', [BalanceSheetController::class, 'index'])->name('balance_sheet');
+
+
+    Route::prefix('hr/department')
+    ->name('hr.department.')
+    ->group(function () {
+        Route::get('/', [DepartmentController::class, 'index'])->name('index');
+        Route::post('/store', [DepartmentController::class, 'store'])->name('store');
+        Route::match(['put', 'post'], '/update/{id}', [DepartmentController::class, 'update'])->name('update');
+        Route::delete('/delete/{id}', [DepartmentController::class, 'destroy'])->name('destroy');
+        Route::post('/toggle-status/{id}', [DepartmentController::class, 'toggleStatus'])->name('toggle-status');
+    });
 
 });
 

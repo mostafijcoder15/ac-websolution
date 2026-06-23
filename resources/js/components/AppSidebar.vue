@@ -127,24 +127,15 @@ const mainNavItems: NavItem[] = [
     // ── HR collapsible group ─────────────────────────────────────────────
     {
         title: 'Employee Management',
-        href: '/hr',
+        href: '#',
         icon: UsersRound,
         children: [
             {
                 title: 'Department',
-                href: '/hr/department',
+                href: route('hr.department.index'),
                 icon: Building2,
             },
-            {
-                title: 'Designation',
-                href: '/hr/designation',
-                icon: Award,
-            },
-            {
-                title: 'Employee',
-                href: '/hr/employee',
-                icon: Users,
-            },
+
         ],
     },
 
