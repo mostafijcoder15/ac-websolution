@@ -46,6 +46,7 @@ import {
     Building2,
     Award,
     BriefcaseBusiness,
+
 } from 'lucide-vue-next';
 import AppLogo from './AppLogo.vue';
 
@@ -136,27 +137,33 @@ const mainNavItems: NavItem[] = [
                 icon: Building2,
             },
 
+            {
+                title: 'Designation',
+                href: route('hr.designation.index'),
+                icon: BadgeCheck,
+            },
+
         ],
     },
 
     {
         title: 'Leave Management',
-        href: '/leave',
+        href: '#',
         icon: UsersRound,
         children: [
             {
                 title: 'Leave Type',
-                href: '/leave-type',
+                href: '/leave/leave-type',
                 icon: Building2,
             },
             {
-                title: 'Designation',
-                href: '/hr/designation',
+                title: 'Leave Application',
+                href: '/leave/leave-application',
                 icon: Award,
             },
             {
-                title: 'Employee',
-                href: '/hr/employee',
+                title: 'Leave Report',
+                href: '/leave/leave-report',
                 icon: Users,
             },
         ],

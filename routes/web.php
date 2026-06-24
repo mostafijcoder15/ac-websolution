@@ -28,6 +28,7 @@ use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ClientStatementController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\DesignationController;
 
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -267,6 +268,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::match(['put', 'post'], '/update/{id}', [DepartmentController::class, 'update'])->name('update');
         Route::delete('/delete/{id}', [DepartmentController::class, 'destroy'])->name('destroy');
         Route::post('/toggle-status/{id}', [DepartmentController::class, 'toggleStatus'])->name('toggle-status');
+    });
+
+    Route::prefix('hr/designation')
+    ->name('hr.designation.')
+    ->group(function () {
+        Route::get('/', [DesignationController::class, 'index'])->name('index');
+        Route::post('/store', [DesignationController::class, 'store'])->name('store');
+        Route::match(['put', 'post'], '/update/{id}', [DesignationController::class, 'update'])->name('update');
+        Route::delete('/delete/{id}', [DesignationController::class, 'destroy'])->name('destroy');
+        Route::post('/toggle-status/{id}', [DesignationController::class, 'toggleStatus'])->name('toggle-status');
     });
 
 });

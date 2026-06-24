@@ -50,6 +50,9 @@ function submit() {
             onSuccess: () => {
                 emit('success')
                 form.reset()
+            },
+            onError: (errors) => {
+                console.log(errors)
             }
         })
     } else {
@@ -58,6 +61,9 @@ function submit() {
             onSuccess: () => {
                 emit('success')
                 form.reset()
+            },
+            onError: (errors) => {
+                console.log(errors)
             }
         })
     }
@@ -80,20 +86,35 @@ function closeModal() {
                 v-model="form.name"
                 type="text"
                 placeholder="e.g. Human Resources"
+                required
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
+                :class="[
+                    'w-full rounded-lg border px-3 py-2',
+                    form.errors.name ? 'border-red-500' : 'border-indigo-200'
+                ]"
 
             />
+            <p v-if="form.errors.name" class="mt-1 text-sm text-red-600">
+                {{ form.errors.name }}
+            </p>
         </div>
 
         <div>
-            <label class="font-medium text-indigo-900">Department Code<span class="text-red-500">*</span></label>
+            <label class="font-medium text-indigo-900">Short Name<span class="text-red-500">*</span></label>
             <input
                 v-model="form.code"
                 type="text"
                 placeholder="e.g. HR"
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
+                :class="[
+                    'w-full rounded-lg border px-3 py-2',
+                    form.errors.code ? 'border-red-500' : 'border-indigo-200'
+                ]"
 
             />
+            <p v-if="form.errors.code" class="mt-1 text-sm text-red-600">
+                {{ form.errors.code }}
+            </p>
         </div>
 
         <div>

@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Department extends Model
 {
-   
+
 
     protected $fillable = [
         'name',
@@ -27,5 +27,10 @@ class Department extends Model
     public function children()
     {
         return $this->hasMany(Department::class, 'parent_id');
+    }
+
+    public function employees()
+    {
+        return $this->hasMany(Employee::class);
     }
 }
