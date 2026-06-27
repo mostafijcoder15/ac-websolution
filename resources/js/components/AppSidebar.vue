@@ -143,6 +143,18 @@ const mainNavItems: NavItem[] = [
                 icon: BadgeCheck,
             },
 
+            {
+                title: 'Salary Grade',
+                href: route('hr.salary-grade.index'),
+                icon: BadgeCheck,
+            },
+
+            {
+                title: 'Employee',
+                href: route('hr.employee.index'),
+                icon: Users,
+            },
+
         ],
     },
 

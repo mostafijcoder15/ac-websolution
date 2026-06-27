@@ -10,11 +10,6 @@ import { invoice } from '@/routes'
 import { toast } from 'vue3-toastify'
 import { type BreadcrumbItem } from '@/types'
 import flatpickr from 'flatpickr'
-import Treeselect from '@zanmato/vue3-treeselect'
-
-//import BaseModal from '@/components/ui/BaseModal.vue'
-//import CreateVendorForm from '@/pages/purchase/Partials/CreateVendorForm.vue'
-
 /* ---------------- Breadcrumb ---------------- */
 const breadcrumbs: BreadcrumbItem[] = [
   { title: 'Create Invoice', href: invoice().url },
@@ -36,14 +31,7 @@ const dueDateInput = ref<HTMLInputElement | null>(null)
 let invoiceFp: any = null
 let dueFp: any = null
 
-/* ---------------- Modal ---------------- */
-// const showModal = ref(false)
-// const selectedVendor = ref<any>(null)
-
-// const openCreateModal = () => {
-//   selectedVendor.value = null
-//   showModal.value = true
-// }
+ 
 
 /* ---------------- FORM ---------------- */
 const form = useForm({

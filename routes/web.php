@@ -29,6 +29,8 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ClientStatementController;
 use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DesignationController;
+use App\Http\Controllers\SalaryGradeController;
+use App\Http\Controllers\EmployeeController;
 
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -278,6 +280,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::match(['put', 'post'], '/update/{id}', [DesignationController::class, 'update'])->name('update');
         Route::delete('/delete/{id}', [DesignationController::class, 'destroy'])->name('destroy');
         Route::post('/toggle-status/{id}', [DesignationController::class, 'toggleStatus'])->name('toggle-status');
+    });
+
+    Route::prefix('hr/salary-grade')
+    ->name('hr.salary-grade.')
+    ->group(function () {
+        Route::get('/', [SalaryGradeController::class, 'index'])->name('index');
+        Route::post('/store', [SalaryGradeController::class, 'store'])->name('store');
+        Route::match(['put', 'post'], '/update/{id}', [SalaryGradeController::class, 'update'])->name('update');
+        Route::delete('/delete/{id}', [SalaryGradeController::class, 'destroy'])->name('destroy');
+        Route::post('/toggle-status/{id}', [SalaryGradeController::class, 'toggleStatus'])->name('toggle-status');
+    });
+
+    Route::prefix('hr/employee')
+    ->name('hr.employee.')
+    ->group(function () {
+        Route::get('/', [EmployeeController::class, 'index'])->name('index');
+        Route::get('/create', [EmployeeController::class, 'create'])->name('create');
+        Route::get('/edit/{id}', [EmployeeController::class, 'edit'])->name('edit');
+        Route::get('/show/{id}', [EmployeeController::class, 'show'])->name('show');
+        Route::post('/store', [EmployeeController::class, 'store'])->name('store');
+        Route::match(['put', 'post'], '/update/{id}', [EmployeeController::class, 'update'])->name('update');
+        Route::delete('/delete/{id}', [EmployeeController::class, 'destroy'])->name('destroy');
+        Route::post('/toggle-status/{id}', [EmployeeController::class, 'toggleStatus'])->name('toggle-status');
     });
 
 });

@@ -9,14 +9,12 @@ class Employee extends Model
     protected $fillable = [
         'employee_id',
         'name',
-        'name_bn',
         'father_name',
         'mother_name',
         'gender',
         'date_of_birth',
         'nid',
         'tin',
-        'passport',
         'phone',
         'email',
         'religion',
@@ -24,27 +22,23 @@ class Employee extends Model
         'present_address',
         'permanent_address',
         'photo',
-
         'department_id',
         'designation_id',
+        'heighest_education',
         'salary_grade_id',
-
         'employment_type',
         'join_date',
         'confirmation_date',
         'resign_date',
         'termination_date',
         'status',
-
         'bank_name',
         'bank_branch',
         'bank_account_number',
         'bank_routing_number',
-
         'emergency_contact_name',
         'emergency_contact_phone',
         'emergency_contact_relation',
-
         'created_by',
     ];
 
@@ -75,6 +69,16 @@ class Employee extends Model
     public function salaryGrade()
     {
         return $this->belongsTo(SalaryGrade::class);
+    }
+
+    public function salaryStructures()
+    {
+        return $this->hasMany(EmployeeSalaryStructure::class);
+    }
+
+    public function activeSalary()
+    {
+        return $this->hasOne(EmployeeSalaryStructure::class)->where('is_active', true)->latestOfMany();
     }
 
     public function creator()
