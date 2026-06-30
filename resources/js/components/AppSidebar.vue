@@ -158,50 +158,50 @@ const mainNavItems: NavItem[] = [
         ],
     },
 
-    {
-        title: 'Leave Management',
-        href: '#',
-        icon: UsersRound,
-        children: [
-            {
-                title: 'Leave Type',
-                href: '/leave/leave-type',
-                icon: Building2,
-            },
-            {
-                title: 'Leave Application',
-                href: '/leave/leave-application',
-                icon: Award,
-            },
-            {
-                title: 'Leave Report',
-                href: '/leave/leave-report',
-                icon: Users,
-            },
-        ],
-    },
+    // {
+    //     title: 'Leave Management',
+    //     href: '#',
+    //     icon: UsersRound,
+    //     children: [
+    //         {
+    //             title: 'Leave Type',
+    //             href: '/leave/leave-type',
+    //             icon: Building2,
+    //         },
+    //         {
+    //             title: 'Leave Application',
+    //             href: '/leave/leave-application',
+    //             icon: Award,
+    //         },
+    //         {
+    //             title: 'Leave Report',
+    //             href: '/leave/leave-report',
+    //             icon: Users,
+    //         },
+    //     ],
+    // },
 
     {
         title: 'Payroll',
-        href: '/payroll',
+        href: route('payroll.index'),
         icon: BriefcaseBusiness,
-        children: [
-            {
-                title: 'Department',
-                href: '/payroll/department',
-                icon: Building2,
-            },
-            {
-                title: 'Designation',
-                href: '/payroll/designation',
-                icon: Award,
-            },
-            {
-                title: 'Employee',
-                href: '/payroll/employee',
-                icon: Users,
-            },
-        ],
+        // children: [
+        //     {
+        //         title: 'Payroll List',
+        //         href: route('payroll.index'),
+        //         icon: Building2,
+        //     },
+        //     {
+        //         title: 'Payslip',
+        //         href: '#',
+        //         icon: Award,
+        //     },
+        //     {
+        //         title: 'Salary Payment',
+        //         href: '#',
+        //         icon: Users,
+        //     },
+        // ],
     },
     // ────────────────────────────────────────────────────────────────────
 

@@ -1,21 +1,89 @@
+<script setup lang="ts">
+    import { ref, computed } from 'vue'
+    import { Link, Head } from '@inertiajs/vue3'
+    import AppLayout from '@/layouts/AppLayout.vue';
+    import { type BreadcrumbItem } from '@/types';
+
+    const breadcrumbs: BreadcrumbItem[] = [
+        {
+            title: 'Employee Profile',
+            href: route('hr.employee.index'),
+        },
+    ];
+
+    const props = defineProps({
+        employee: Object,
+    })
+
+    const activeTab = ref('personal')
+
+
+
+    const tabs = [
+        { key: 'personal',  label: 'Personal',  icon: '👤' },
+        { key: 'job',       label: 'Job',       icon: '💼' },
+        { key: 'salary',    label: 'Salary',    icon: '💰' },
+        { key: 'bank',      label: 'Bank',      icon: '🏦' },
+        { key: 'emergency', label: 'Emergency', icon: '🚑' },
+    ]
+
+    const activeSalary = computed(() =>
+        props.employee.salary_structures?.find(s => s.is_active) ?? null
+    )
+
+    const experience = computed(() => {
+        if (!props.employee.join_date) return '—'
+        const join = new Date(props.employee.join_date)
+        const now  = new Date()
+        const years  = now.getFullYear() - join.getFullYear()
+        const months = now.getMonth() - join.getMonth()
+        const total  = years * 12 + months
+        const y = Math.floor(total / 12)
+        const m = total % 12
+        return y > 0 ? `${y}y ${m}m` : `${m} months`
+    })
+
+    function formatDate(date) {
+        if (!date) return '—'
+        return new Date(date).toLocaleDateString('en-BD', {
+            day: '2-digit', month: 'short', year: 'numeric'
+        })
+    }
+
+    function formatAmount(val) {
+        return Number(val || 0).toLocaleString('en-BD', { minimumFractionDigits: 2 })
+    }
+</script>
+
 <template>
-    <AppLayout :title="employee.name">
-        <div class="p-6 max-w-5xl mx-auto">
+    <Head title="Employee Profile" />
+    <AppLayout :breadcrumbs="breadcrumbs">
+        <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
 
             <!-- Header -->
             <div class="flex items-center justify-between mb-6">
-                <div class="flex items-center gap-3">
-                    <Link :href="route('hr.employee.index')"
-                          class="text-gray-400 hover:text-gray-600">← Back</Link>
-                    <div>
-                        <h1 class="text-2xl font-bold text-gray-800">Employee Profile</h1>
-                        <p class="text-sm text-gray-500">Full details of the employee</p>
-                    </div>
+                <!-- Left Side -->
+                <div>
+                    <h1 class="text-2xl font-bold text-gray-800">Employee Profile</h1>
+                    <p class="text-sm text-gray-500">Full details of the employee</p>
                 </div>
-                <Link :href="route('hr.employee.edit', employee.id)"
-                      class="flex items-center gap-2 bg-blue-900 text-white px-4 py-2 rounded-lg hover:bg-blue-800 text-sm font-medium">
-                    ✏️ Edit
-                </Link>
+
+                <!-- Right Side -->
+                <div class="flex items-center gap-3">
+                    <Link :href="route('hr.employee.index')">
+                        <button
+                            class="px-4 py-2 bg-red-600 text-white rounded-lg shadow hover:bg-blue-900 transition duration-200">
+                            ← Back
+                        </button>
+                    </Link>
+
+                    <Link :href="route('hr.employee.edit', employee.id)">
+                        <button
+                            class="px-4 py-2 bg-blue-900 text-white rounded-lg shadow hover:bg-blue-800 transition duration-200">
+                             Edit
+                        </button>
+                    </Link>
+                </div>
             </div>
 
             <!-- Profile Card -->
@@ -34,9 +102,9 @@
                             </div>
                         </div>
                         <!-- Basic Info -->
-                        <div class="flex-1">
+                        <div class="flex-5">
                             <div class="flex flex-wrap items-center gap-2">
-                                <h2 class="text-xl font-bold text-gray-800">{{ employee.name }}</h2>
+                                <h2 class="text-xl font-bold text-blue-300">{{ employee.name }}</h2>
                                 <span class="bg-blue-50 text-blue-700 text-xs font-mono px-2 py-0.5 rounded">
                                     {{ employee.employee_id }}
                                 </span>
@@ -94,7 +162,7 @@
             </div>
 
             <!-- Tabs -->
-            <div class="flex gap-2 mb-5 border-b">
+            <!-- <div class="flex gap-2 mb-5 border-b">
                 <button v-for="tab in tabs" :key="tab.key"
                         @click="activeTab = tab.key"
                         class="px-4 py-2 text-sm font-medium border-b-2 transition -mb-px"
@@ -103,111 +171,328 @@
                             : 'border-transparent text-gray-500 hover:text-gray-700'">
                     {{ tab.label }}
                 </button>
+            </div> -->
+
+            <div class="mb-6 rounded-xl bg-white shadow-sm">
+                <nav class="flex flex-wrap">
+
+                    <button
+                        v-for="tab in tabs"
+                        :key="tab.key"
+                        @click="activeTab = tab.key"
+                        class="relative px-6 py-4 text-sm font-medium transition-all duration-200"
+                        :class="activeTab === tab.key
+                            ? 'text-blue-900'
+                            : 'text-gray-500 hover:text-blue-900'"
+                    >
+                        {{ tab.label }}
+
+                        <span
+                            v-if="activeTab === tab.key"
+                            class="absolute left-0 bottom-0 h-1 w-full rounded-full bg-blue-900"
+                        ></span>
+                    </button>
+
+                </nav>
             </div>
 
             <!-- Tab: Personal -->
             <div v-if="activeTab === 'personal'" class="bg-white rounded-xl shadow-sm border p-6">
-                <h3 class="text-base font-semibold text-gray-800 mb-4">Personal Information</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="info-row"><span class="info-label">Full Name</span><span class="info-value">{{ employee.name }}</span></div>
-                    <div class="info-row"><span class="info-label">বাংলা নাম</span><span class="info-value">{{ employee.name_bn || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Father's Name</span><span class="info-value">{{ employee.father_name || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Mother's Name</span><span class="info-value">{{ employee.mother_name || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Gender</span><span class="info-value capitalize">{{ employee.gender }}</span></div>
-                    <div class="info-row"><span class="info-label">Date of Birth</span><span class="info-value">{{ formatDate(employee.date_of_birth) }}</span></div>
-                    <div class="info-row"><span class="info-label">NID</span><span class="info-value">{{ employee.nid || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">TIN</span><span class="info-value">{{ employee.tin || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Phone</span><span class="info-value">{{ employee.phone }}</span></div>
-                    <div class="info-row"><span class="info-label">Email</span><span class="info-value">{{ employee.email || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Religion</span><span class="info-value">{{ employee.religion || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Marital Status</span><span class="info-value capitalize">{{ employee.marital_status || '—' }}</span></div>
-                    <div class="info-row sm:col-span-2"><span class="info-label">Present Address</span><span class="info-value">{{ employee.present_address || '—' }}</span></div>
-                    <div class="info-row sm:col-span-2"><span class="info-label">Permanent Address</span><span class="info-value">{{ employee.permanent_address || '—' }}</span></div>
+                <h3 class="text-lg font-semibold text-gray-800 mb-5">Personal Information</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Full Name</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.name }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Father's Name</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.father_name || '—' }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Mother's Name</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.mother_name || '—' }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Gender</span>
+                        <span>:</span>
+                        <span class="text-gray-900 capitalize">{{ employee.gender }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Date of Birth</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ formatDate(employee.date_of_birth) }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">NID</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.nid || '—' }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Phone</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.phone }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Email</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.email || '—' }}</span>
+                    </div>
+
+                    <!-- Full width -->
+                    <div class="md:col-span-2 grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Present Address</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.present_address || '—' }}</span>
+                    </div>
+
+                    <div class="md:col-span-2 grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Permanent Address</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.permanent_address || '—' }}</span>
+                    </div>
+
                 </div>
             </div>
 
             <!-- Tab: Job -->
             <div v-if="activeTab === 'job'" class="bg-white rounded-xl shadow-sm border p-6">
-                <h3 class="text-base font-semibold text-gray-800 mb-4">Job Information</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="info-row"><span class="info-label">Employee ID</span><span class="info-value font-mono text-blue-700">{{ employee.employee_id }}</span></div>
-                    <div class="info-row"><span class="info-label">Department</span><span class="info-value">{{ employee.department?.name }}</span></div>
-                    <div class="info-row"><span class="info-label">Designation</span><span class="info-value">{{ employee.designation?.name }}</span></div>
-                    <div class="info-row"><span class="info-label">Employment Type</span><span class="info-value capitalize">{{ employee.employment_type?.replace('_', ' ') }}</span></div>
-                    <div class="info-row"><span class="info-label">Join Date</span><span class="info-value">{{ formatDate(employee.join_date) }}</span></div>
-                    <div class="info-row"><span class="info-label">Confirmation Date</span><span class="info-value">{{ formatDate(employee.confirmation_date) }}</span></div>
-                    <div class="info-row"><span class="info-label">Resign Date</span><span class="info-value">{{ formatDate(employee.resign_date) }}</span></div>
-                    <div class="info-row"><span class="info-label">Termination Date</span><span class="info-value">{{ formatDate(employee.termination_date) }}</span></div>
-                    <div class="info-row"><span class="info-label">Status</span>
-                        <span :class="{
-                            'bg-green-50 text-green-700': employee.status === 'active',
-                            'bg-red-50 text-red-600': employee.status === 'terminated',
-                            'bg-yellow-50 text-yellow-700': employee.status === 'resigned',
-                        }" class="text-xs px-2 py-0.5 rounded-full font-medium capitalize">
-                            {{ employee.status }}
+                <h3 class="text-lg font-semibold text-gray-800 mb-5">Job Information</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Employee ID</span>
+                        <span>:</span>
+                        <span class="font-mono text-blue-700">{{ employee.employee_id }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Department</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.department?.name || '—' }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Designation</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ employee.designation?.name || '—' }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Employment Type</span>
+                        <span>:</span>
+                        <span class="text-gray-900 capitalize">
+                            {{ employee.employment_type?.replace('_', ' ') || '—' }}
                         </span>
                     </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Join Date</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ formatDate(employee.join_date) }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Confirmation Date</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ formatDate(employee.confirmation_date) }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Resign Date</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ formatDate(employee.resign_date) }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Termination Date</span>
+                        <span>:</span>
+                        <span class="text-gray-900">{{ formatDate(employee.termination_date) }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-center">
+                        <span class="font-semibold text-gray-700">Status</span>
+                        <span>:</span>
+
+                        <span>
+                            <span
+                                :class="{
+                                    'bg-green-100 text-green-700': employee.status === 'active',
+                                    'bg-red-100 text-red-700': employee.status === 'terminated',
+                                    'bg-yellow-100 text-yellow-700': employee.status === 'resigned',
+                                }"
+                                class="inline-flex px-3 py-1 rounded-full text-xs font-semibold capitalize"
+                            >
+                                {{ employee.status }}
+                            </span>
+                        </span>
+                    </div>
+
                 </div>
             </div>
 
             <!-- Tab: Salary -->
             <div v-if="activeTab === 'salary'" class="bg-white rounded-xl shadow-sm border p-6">
-                <h3 class="text-base font-semibold text-gray-800 mb-4">Salary Structure</h3>
+                <h3 class="text-lg font-semibold text-gray-800 mb-5">Salary Structure</h3>
 
-                <div v-if="activeSalary" class="space-y-2">
-                    <div class="flex justify-between py-2 border-b text-sm">
-                        <span class="text-gray-500">Basic Salary</span>
-                        <span class="font-medium">৳ {{ formatAmount(activeSalary.basic_salary) }}</span>
+                <div v-if="activeSalary">
+
+                    <div class="overflow-hidden rounded-lg border border-gray-200">
+                        <table class="w-full text-sm">
+                            <tbody class="divide-y divide-gray-200">
+
+                                <tr>
+                                    <td class="w-2/3 px-4 py-3 font-medium text-gray-700">Basic Salary</td>
+                                    <td class="w-1/3 px-4 py-3 text-right font-semibold text-gray-700">
+                                        ৳ {{ formatAmount(activeSalary.basic_salary) }}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="px-4 py-3 font-medium text-gray-700">House Rent Allowance</td>
+                                    <td class="px-4 py-3 text-right text-gray-700">
+                                        ৳ {{ formatAmount(activeSalary.house_rent_allowance) }}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="px-4 py-3 font-medium text-gray-700">Medical Allowance</td>
+                                    <td class="px-4 py-3 text-right text-gray-700">
+                                        ৳ {{ formatAmount(activeSalary.medical_allowance) }}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="px-4 py-3 font-medium text-gray-700">Transport Allowance</td>
+                                    <td class="px-4 py-3 text-right text-gray-700">
+                                        ৳ {{ formatAmount(activeSalary.transport_allowance) }}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="px-4 py-3 font-medium text-gray-700">Mobile Allowance</td>
+                                    <td class="px-4 py-3 text-right text-gray-700">
+                                        ৳ {{ formatAmount(activeSalary.mobile_allowance) }}
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="px-4 py-3 font-medium text-gray-700">Other Allowance</td>
+                                    <td class="px-4 py-3 text-right text-gray-700">
+                                        ৳ {{ formatAmount(activeSalary.other_allowance) }}
+                                    </td>
+                                </tr>
+
+                                <tr class="bg-blue-50">
+                                    <td class="px-4 py-4 text-base font-bold text-blue-900">
+                                        Gross Salary
+                                    </td>
+                                    <td class="px-4 py-4 text-right text-lg font-bold text-blue-900">
+                                        ৳ {{ formatAmount(activeSalary.gross_salary) }}
+                                    </td>
+                                </tr>
+
+                            </tbody>
+                        </table>
                     </div>
-                    <div class="flex justify-between py-2 border-b text-sm">
-                        <span class="text-gray-500">House Rent Allowance</span>
-                        <span class="font-medium">৳ {{ formatAmount(activeSalary.house_rent_allowance) }}</span>
+
+                    <div class="mt-4 flex justify-between items-center text-sm">
+                        <span class="text-gray-500">Effective From</span>
+                        <span class="font-medium text-gray-800">
+                            {{ formatDate(activeSalary.effective_date) }}
+                        </span>
                     </div>
-                    <div class="flex justify-between py-2 border-b text-sm">
-                        <span class="text-gray-500">Medical Allowance</span>
-                        <span class="font-medium">৳ {{ formatAmount(activeSalary.medical_allowance) }}</span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b text-sm">
-                        <span class="text-gray-500">Transport Allowance</span>
-                        <span class="font-medium">৳ {{ formatAmount(activeSalary.transport_allowance) }}</span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b text-sm">
-                        <span class="text-gray-500">Mobile Allowance</span>
-                        <span class="font-medium">৳ {{ formatAmount(activeSalary.mobile_allowance) }}</span>
-                    </div>
-                    <div class="flex justify-between py-2 border-b text-sm">
-                        <span class="text-gray-500">Other Allowance</span>
-                        <span class="font-medium">৳ {{ formatAmount(activeSalary.other_allowance) }}</span>
-                    </div>
-                    <div class="flex justify-between py-3 text-base font-bold text-blue-900 bg-blue-50 rounded-lg px-3 mt-2">
-                        <span>Gross Salary</span>
-                        <span>৳ {{ formatAmount(activeSalary.gross_salary) }}</span>
-                    </div>
-                    <p class="text-xs text-gray-400 mt-2">
-                        Effective from: {{ formatDate(activeSalary.effective_date) }}
-                    </p>
+
                 </div>
-                <p v-else class="text-gray-400 text-sm">No salary structure found.</p>
+
+                <div v-else class="text-center py-10 text-gray-400">
+                    No salary structure found.
+                </div>
             </div>
 
             <!-- Tab: Bank -->
             <div v-if="activeTab === 'bank'" class="bg-white rounded-xl shadow-sm border p-6">
-                <h3 class="text-base font-semibold text-gray-800 mb-4">Bank Information</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="info-row"><span class="info-label">Bank Name</span><span class="info-value">{{ employee.bank_name || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Branch</span><span class="info-value">{{ employee.bank_branch || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Account Number</span><span class="info-value font-mono">{{ employee.bank_account_number || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Routing Number</span><span class="info-value font-mono">{{ employee.bank_routing_number || '—' }}</span></div>
+                <h3 class="text-lg font-semibold text-gray-800 mb-5">Bank Information</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Bank Name</span>
+                        <span>:</span>
+                        <span class="text-gray-900">
+                            {{ employee.bank_name || '—' }}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Branch</span>
+                        <span>:</span>
+                        <span class="text-gray-900">
+                            {{ employee.bank_branch || '—' }}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Account Number</span>
+                        <span>:</span>
+                        <span class="font-mono text-gray-900">
+                            {{ employee.bank_account_number || '—' }}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Routing Number</span>
+                        <span>:</span>
+                        <span class="font-mono text-gray-900">
+                            {{ employee.bank_routing_number || '—' }}
+                        </span>
+                    </div>
+
                 </div>
             </div>
 
             <!-- Tab: Emergency -->
             <div v-if="activeTab === 'emergency'" class="bg-white rounded-xl shadow-sm border p-6">
-                <h3 class="text-base font-semibold text-gray-800 mb-4">Emergency Contact</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="info-row"><span class="info-label">Name</span><span class="info-value">{{ employee.emergency_contact_name || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Relation</span><span class="info-value">{{ employee.emergency_contact_relation || '—' }}</span></div>
-                    <div class="info-row"><span class="info-label">Phone</span><span class="info-value">{{ employee.emergency_contact_phone || '—' }}</span></div>
+                <h3 class="text-lg font-semibold text-gray-800 mb-5">Emergency Contact</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-3">
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Name</span>
+                        <span>:</span>
+                        <span class="text-gray-900">
+                            {{ employee.emergency_contact_name || '—' }}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Relation</span>
+                        <span>:</span>
+                        <span class="text-gray-900">
+                            {{ employee.emergency_contact_relation || '—' }}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-[160px_15px_1fr] items-start">
+                        <span class="font-semibold text-gray-700">Phone</span>
+                        <span>:</span>
+                        <span class="text-gray-900">
+                            {{ employee.emergency_contact_phone || '—' }}
+                        </span>
+                    </div>
+
                 </div>
             </div>
 
@@ -215,50 +500,5 @@
     </AppLayout>
 </template>
 
-<script setup>
-import { ref, computed } from 'vue'
-import { Link } from '@inertiajs/vue3'
-import AppLayout from '@/Layouts/AppLayout.vue'
 
-const props = defineProps({
-    employee: Object,
-})
-
-const activeTab = ref('personal')
-
-const tabs = [
-    { key: 'personal',  label: 'Personal' },
-    { key: 'job',       label: 'Job Info' },
-    { key: 'salary',    label: 'Salary' },
-    { key: 'bank',      label: 'Bank' },
-    { key: 'emergency', label: 'Emergency' },
-]
-
-const activeSalary = computed(() =>
-    props.employee.salary_structures?.find(s => s.is_active) ?? null
-)
-
-const experience = computed(() => {
-    if (!props.employee.join_date) return '—'
-    const join = new Date(props.employee.join_date)
-    const now  = new Date()
-    const years  = now.getFullYear() - join.getFullYear()
-    const months = now.getMonth() - join.getMonth()
-    const total  = years * 12 + months
-    const y = Math.floor(total / 12)
-    const m = total % 12
-    return y > 0 ? `${y}y ${m}m` : `${m} months`
-})
-
-function formatDate(date) {
-    if (!date) return '—'
-    return new Date(date).toLocaleDateString('en-BD', {
-        day: '2-digit', month: 'short', year: 'numeric'
-    })
-}
-
-function formatAmount(val) {
-    return Number(val || 0).toLocaleString('en-BD', { minimumFractionDigits: 2 })
-}
-</script>
 

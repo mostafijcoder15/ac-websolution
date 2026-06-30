@@ -90,7 +90,7 @@ const confirmToggle = (user, event) => {
                         <tr>
                         <th class="px-4 py-2 border">
                             Sl
-                        </th>
+                        </th> 
                         <th class="px-4 py-2 border">User</th>
                         <th class="px-4 py-2 border">Email</th>
                         <th class="px-4 py-2 border">User Type</th>
@@ -107,11 +107,11 @@ const confirmToggle = (user, event) => {
                             </td>
                             <td class="px-4 py-3 border">
                                 <div class="flex items-center gap-3">
-                                <img v-if="user.photo" :src="`/storage/${user.photo}`" alt="" class="h-9 w-9 rounded-full ring-2 ring-gray-100" />
-                                <div>
-                                    <div class="font-medium text-gray-900">{{ user.name }}</div>
-                                    <div v-if="user.phone" class="text-xs text-gray-500">{{ user.phone }}</div>
-                                </div>
+                                    <img v-if="user.photo" :src="`/storage/${user.photo}`" alt="" class="h-9 w-9 rounded-full ring-2 ring-gray-100" />
+                                    <div>
+                                        <div class="font-medium text-gray-900">{{ user.name }}</div>
+                                        <div v-if="user.phone" class="text-xs text-gray-500">{{ user.phone }}</div>
+                                    </div>
                                 </div>
                             </td>
                             <td class="px-4 py-3 border text-gray-700">{{ user.email }}</td>

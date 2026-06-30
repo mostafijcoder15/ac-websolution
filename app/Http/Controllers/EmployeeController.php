@@ -119,8 +119,21 @@ class EmployeeController extends Controller
 
         // Photo Upload
         $photoPath = null;
+
         if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('employees/photos', 'public');
+            $photo = $request->file('photo');
+            $filename = time() . '_' . $photo->getClientOriginalName();
+
+            // Ensure the folder exists
+            if (!file_exists(public_path('storage/employees/photos'))) {
+                mkdir(public_path('storage/employees/photos'), 0755, true);
+            }
+
+            // Move the file to public/storage/employees/photos
+            $photo->move(public_path('storage/employees/photos'), $filename);
+
+            // Save relative path in DB
+            $photoPath = 'employees/photos/' . $filename;
         }
 
         $employee = Employee::create([
@@ -252,8 +265,27 @@ class EmployeeController extends Controller
         ]);
 
         $photoPath = $employee->photo;
+
         if ($request->hasFile('photo')) {
-            $photoPath = $request->file('photo')->store('employees/photos', 'public');
+
+            // Delete old photo
+            if (!empty($employee->photo) && file_exists(public_path('storage/' . $employee->photo))) {
+                unlink(public_path('storage/' . $employee->photo));
+            }
+
+            $photo = $request->file('photo');
+            $filename = time() . '_' . $photo->getClientOriginalName();
+
+            // Ensure folder exists
+            if (!file_exists(public_path('storage/employees/photos'))) {
+                mkdir(public_path('storage/employees/photos'), 0755, true);
+            }
+
+            // Move new photo
+            $photo->move(public_path('storage/employees/photos'), $filename);
+
+            // Save path
+            $photoPath = 'employees/photos/' . $filename;
         }
 
         $employee->update(array_merge($request->except(['photo', 'basic_salary', 'house_rent_allowance', 'medical_allowance', 'transport_allowance', 'mobile_allowance', 'other_allowance']), [

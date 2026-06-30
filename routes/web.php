@@ -31,6 +31,7 @@ use App\Http\Controllers\DepartmentController;
 use App\Http\Controllers\DesignationController;
 use App\Http\Controllers\SalaryGradeController;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\PayrollController;
 
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -303,6 +304,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::match(['put', 'post'], '/update/{id}', [EmployeeController::class, 'update'])->name('update');
         Route::delete('/delete/{id}', [EmployeeController::class, 'destroy'])->name('destroy');
         Route::post('/toggle-status/{id}', [EmployeeController::class, 'toggleStatus'])->name('toggle-status');
+    });
+
+
+    Route::prefix('payroll')
+    ->name('payroll.')
+    ->group(function () {
+        Route::get('/create', [PayrollController::class, 'create'])->name('create');
+        Route::post('/generate',[PayrollController::class, 'generate'])->name('generate');
+        Route::get('/detail/{detail}/payslip',[PayrollController::class, 'payslip'])->name('payslip');
+        Route::get('/payslip/{detail}/pdf', [PayrollController::class, 'downloadPayslip'])
+        ->name('payslip.pdf');
+        Route::post('/detail/{detail}/pay',[PayrollController::class, 'pay'])->name('pay');
+
+        // Dynamic routes
+        Route::get('/',[PayrollController::class, 'index'])->name('index');
+        Route::get('/{payroll}',[PayrollController::class, 'show'])->name('show');
+        Route::post('/{payroll}/approve',[PayrollController::class, 'approve'])->name('approve');
+        Route::post('/{payroll}/bulk-pay',[PayrollController::class, 'bulkPay'])->name('bulk-pay');
+
     });
 
 });
