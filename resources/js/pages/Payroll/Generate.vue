@@ -14,16 +14,21 @@
     const props = defineProps({
         employees:       Array,
         existing_months: Array,
+        pf_policies:     Array,
     })
 
     const search            = ref('')
     const selectedEmployees = ref([])
     const currentYear       = new Date().getFullYear()
 
+    // Per-employee PF override: { employee_id: pf_policy_id }
+    const pfOverrides = ref<Record<number, number | null>>({})
+
     const form = useForm({
         month:        new Date().getMonth() + 1,
         year:         currentYear,
         employee_ids: [],
+        pf_overrides: {},
     })
 
     const months = [
@@ -48,10 +53,50 @@
         )
     )
 
+    // ─── PF Helpers ──────────────────────────────────────────────────
+
+    // Employee এর effective policy (override বা default)
+    function getEffectivePolicy(emp) {
+        const overrideId = pfOverrides.value[emp.id]
+        if (overrideId) {
+            return props.pf_policies.find(p => p.id === overrideId) ?? null
+        }
+        return props.pf_policies.find(p => p.id === emp.pf_policy_id) ?? null
+    }
+
+    function getPfEmployee(emp): number {
+        return parseFloat(getEffectivePolicy(emp)?.employee_contribution ?? 0) || 0
+    }
+
+    // function getPfEmployer(emp): number {
+    //     return parseFloat(getEffectivePolicy(emp)?.employer_contribution ?? 0) || 0
+    // }
+
+    function getNetSalary(emp): number {
+        return (parseFloat(emp.gross) || 0) - getPfEmployee(emp)
+    }
+
+    // Override change handler
+    function onPfChange(empId: number, policyId: string) {
+        pfOverrides.value[empId] = policyId ? Number(policyId) : null
+    }
+
+    // ─── Summary ─────────────────────────────────────────────────────
+
+    const selectedEmpObjects = computed(() =>
+        props.employees.filter(e => selectedEmployees.value.includes(Number(e.id)))
+    )
+
     const totalGross = computed(() =>
-        props.employees
-            .filter(e => selectedEmployees.value.includes(Number(e.id)))
-            .reduce((sum, e) => sum + (parseFloat(e.gross) || 0), 0)
+        selectedEmpObjects.value.reduce((s, e) => s + (parseFloat(e.gross) || 0), 0)
+    )
+
+    const totalPfEmployee = computed(() =>
+        selectedEmpObjects.value.reduce((s, e) => s + getPfEmployee(e), 0)
+    )
+
+    const totalNetPayable = computed(() =>
+        selectedEmpObjects.value.reduce((s, e) => s + getNetSalary(e), 0)
     )
 
     const allSelected = computed(() =>
@@ -64,9 +109,42 @@
         return m ? `${m.label} ${form.year}` : ''
     })
 
-    const isGenerated = computed(() =>
-        props.existing_months?.some(m => m.month == form.month && m.year == form.year)
+    // const isGenerated = computed(() =>
+    //     props.existing_months?.some(m => m.month == form.month && m.year == form.year)
+    // )
+
+    // ✅ নতুন — current month এর full info
+    const currentMonthStatus = computed(() =>
+        props.existing_months?.find(m => m.month == form.month && m.year == form.year) ?? null
     )
+
+    const isGenerated = computed(() => currentMonthStatus.value !== null)
+
+    // Paid/Disbursed হলে lock
+    const isLocked = computed(() =>
+        ['approved', 'disbursed'].includes(currentMonthStatus.value?.status)
+    )
+
+
+    // const totalGross = computed(() =>
+    //     props.employees
+    //         .filter(e => selectedEmployees.value.includes(Number(e.id)))
+    //         .reduce((sum, e) => sum + (parseFloat(e.gross) || 0), 0)
+    // )
+
+    // const allSelected = computed(() =>
+    //     filteredEmployees.value.length > 0 &&
+    //     filteredEmployees.value.every(e => selectedEmployees.value.includes(Number(e.id)))
+    // )
+
+    // const selectedMonthLabel = computed(() => {
+    //     const m = months.find(m => m.value == form.month)
+    //     return m ? `${m.label} ${form.year}` : ''
+    // })
+
+    // const isGenerated = computed(() =>
+    //     props.existing_months?.some(m => m.month == form.month && m.year == form.year)
+    // )
 
 
 
@@ -97,6 +175,7 @@
 
     function submit() {
         form.employee_ids = selectedEmployees.value
+        form.pf_overrides = pfOverrides.value
         form.post(route('payroll.generate'))
     }
 </script>
@@ -126,10 +205,10 @@
                 {{ $page.props.flash.error }}
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="grid grid-cols-1 lg:grid-cols-4 gap-5">
 
                 <!-- Left: Month/Year Select -->
-                <div class="lg:col-span-1">
+                <div class="lg:col-span-1 space-y-4">
                     <div class="bg-white rounded-xl border shadow-sm p-5">
                         <h2 class="font-semibold text-gray-800 mb-4">Payroll Period</h2>
 
@@ -158,7 +237,7 @@
                         </div>
 
                         <!-- Status -->
-                        <div v-if="form.month && form.year"
+                        <!-- <div v-if="form.month && form.year"
                              class="rounded-lg p-3 text-sm mb-5"
                              :class="isGenerated ? 'bg-yellow-50 border border-yellow-200 text-yellow-700' : 'bg-green-50 border border-green-200 text-green-700'">
                             <span v-if="isGenerated">
@@ -167,30 +246,81 @@
                             <span v-else>
                                 ✅ Ready to generate for {{ selectedMonthLabel }}
                             </span>
+                        </div> -->
+
+                        <div v-if="form.month && form.year"
+                            class="rounded-lg p-3 text-sm mb-4"
+                            :class="{
+                                'bg-red-50 border border-red-200 text-red-700'    : isLocked,
+                                'bg-yellow-50 border border-yellow-200 text-yellow-700' : isGenerated && !isLocked,
+                                'bg-green-50 border border-green-200 text-green-700'    : !isGenerated,
+                            }">
+                            <span v-if="isLocked">
+                                🔒 {{ currentMonthStatus?.status === 'disbursed' ? 'Already Paid' : 'Already Approved' }}
+                                — cannot regenerate.
+                            </span>
+                            <span v-else-if="isGenerated">
+                                ⚠️ Already generated — you can add missing employees only.
+                            </span>
+                            <span v-else>
+                                ✅ Ready for {{ selectedMonthLabel }}
+                            </span>
                         </div>
 
                         <!-- Summary Preview -->
-                        <div v-if="selectedEmployees.length > 0"
+                        <!-- <div v-if="selectedEmployees.length > 0"
                              class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm mb-5">
                             <p class="text-blue-800 font-medium">{{ selectedEmployees.length }} employees selected</p>
                             <p class="text-blue-600 mt-0.5">
                                 Total Gross: ৳ {{ formatAmount(totalGross) }}
                             </p>
+                        </div> -->
+                        <!-- ── Summary Card ── -->
+                        <div v-if="selectedEmployees.length > 0"
+                             class="bg-indigo-50 border border-indigo-200 rounded-lg p-3 text-sm space-y-1.5">
+                            <p class="font-semibold text-indigo-800 mb-2">
+                                {{ selectedEmployees.length }} Employees Selected
+                            </p>
+                            <div class="flex justify-between text-gray-600">
+                                <span>Total Gross</span>
+                                <span class="font-medium">৳ {{ formatAmount(totalGross) }}</span>
+                            </div>
+                            <div class="flex justify-between text-red-500">
+                                <span>PF Deduction</span>
+                                <span class="font-medium">− ৳ {{ formatAmount(totalPfEmployee) }}</span>
+                            </div>
+                            <div class="flex justify-between text-green-700 border-t border-indigo-200 pt-1.5 font-semibold">
+                                <span>Net Payable</span>
+                                <span>৳ {{ formatAmount(totalNetPayable) }}</span>
+                            </div>
                         </div>
 
-                        <button
+                        <!-- <button
                             @click="submit"
                             :disabled="form.processing || !form.month || !form.year || selectedEmployees.length === 0"
                             class="w-full py-2.5 bg-blue-900 text-white rounded-lg text-sm font-medium hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <span v-if="form.processing">⏳ Generating...</span>
                             <span v-else>⚡ Generate Payroll</span>
+                        </button> -->
+
+                        <button
+                            @click="submit"
+                            :disabled="form.processing || !form.month || !form.year || selectedEmployees.length === 0 || isLocked"
+                            class="w-full py-2.5 mt-4 text-white rounded-lg text-sm font-medium transition
+                                disabled:opacity-50 disabled:cursor-not-allowed"
+                            :class="isLocked ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-900 hover:bg-blue-800'">
+
+                            <span v-if="form.processing">⏳ Processing...</span>
+                            <span v-else-if="isLocked">🔒 Already Paid</span>
+                            <span v-else-if="isGenerated">➕ Add Missing Employees</span>
+                            <span v-else>⚡ Generate Payroll</span>
                         </button>
                     </div>
                 </div>
 
                 <!-- Right: Employee List -->
-                <div class="lg:col-span-2">
+                <div class="lg:col-span-3">
                     <div class="bg-white rounded-xl border shadow-sm overflow-hidden">
                         <div class="flex items-center justify-between p-4 border-b">
                             <h2 class="font-semibold text-gray-800">
@@ -226,8 +356,18 @@
                                                    class="rounded border-gray-300" />
                                         </th>
                                         <th class="px-4 py-2 text-left text-xs font-semibold text-gray-500">Employee</th>
-                                        <th class="px-4 py-2 text-left text-xs font-semibold text-gray-500">Department</th>
-                                        <th class="px-4 py-2 text-right text-xs font-semibold text-gray-500">Gross Salary</th>
+                                        <th class="px-4 py-2 text-left text-xs font-semibold text-gray-500">Dept</th>
+                                        <th class="px-4 py-2 text-right text-xs font-semibold text-gray-500">Gross</th>
+                                        <!-- PF Column -->
+                                        <th class="px-3 py-2 text-center text-xs font-semibold text-indigo-600">
+                                            PF Policy
+                                        </th>
+                                        <th class="px-3 py-2 text-right text-xs font-semibold text-red-500">
+                                            PF Cut
+                                        </th>
+                                        <th class="px-3 py-2 text-right text-xs font-semibold text-green-600">
+                                            Net Pay
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -248,9 +388,37 @@
                                         <td class="px-4 py-2.5 text-right font-medium text-gray-700">
                                             ৳ {{ formatAmount(emp.gross) }}
                                         </td>
+
+                                        <!-- PF Policy Dropdown -->
+                                        <td class="px-3 py-2.5 text-center" @click.stop>
+                                            <select
+                                                :value="pfOverrides[emp.id] ?? emp.pf_policy_id ?? ''"
+                                                @change="onPfChange(emp.id, ($event.target as HTMLSelectElement).value)"
+                                                class="text-xs rounded border border-indigo-200 px-2 py-1
+                                                       bg-white text-gray-700 focus:outline-none focus:ring-1
+                                                       focus:ring-indigo-400 min-w-[130px]">
+                                                <option value="">— No PF —</option>
+                                                <option v-for="p in pf_policies" :key="p.id" :value="p.id">
+                                                    {{ p.label }} (৳{{ p.employee_contribution }})
+                                                </option>
+                                            </select>
+                                        </td>
+
+                                        <!-- PF Cut -->
+                                        <td class="px-3 py-2.5 text-right text-red-500 font-medium text-xs">
+                                            <span v-if="getPfEmployee(emp) > 0">
+                                                − ৳ {{ formatAmount(getPfEmployee(emp)) }}
+                                            </span>
+                                            <span v-else class="text-gray-300">—</span>
+                                        </td>
+
+                                        <!-- Net Pay -->
+                                        <td class="px-3 py-2.5 text-right font-semibold text-green-700 text-xs">
+                                            ৳ {{ formatAmount(getNetSalary(emp)) }}
+                                        </td>
                                     </tr>
                                     <tr v-if="filteredEmployees.length === 0">
-                                        <td colspan="4" class="px-4 py-6 text-center text-gray-400">
+                                        <td colspan="7" class="px-4 py-6 text-center text-gray-400">
                                             No employees found
                                         </td>
                                     </tr>

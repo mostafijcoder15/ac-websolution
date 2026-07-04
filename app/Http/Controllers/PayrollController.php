@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use App\Models\PayrollMonth;
 use App\Models\PayrollDetail;
 use App\Models\Employee;
+use App\Models\PfPolicy;
 use App\Services\PayrollService;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -53,21 +54,38 @@ class PayrollController extends Controller
      */
     public function create()
     {
+        $pfPolicies = PfPolicy::where('is_active', true)
+        ->orderBy('min_salary')
+        ->get(['id', 'label', 'min_salary', 'max_salary',
+               'employee_contribution', 'employer_contribution']);
+
         $employees = Employee::where('status', 'active')
             ->with(['department', 'salaryStructures' => fn($q) => $q->where('is_active', true)->latest()])
             ->select('id', 'name', 'employee_id', 'department_id')
             ->get()
-            ->map(fn($e) => [
-                'id'          => $e->id,
-                'name'        => $e->name,
-                'employee_id' => $e->employee_id,
-                'department'  => $e->department?->name,
-                'gross'       => $e->salaryStructures->first()?->gross_salary ?? 0,
-            ]);
+            ->map(function ($e) use ($pfPolicies) {
+                $gross = $e->salaryStructures->first()?->gross_salary ?? 0;
+                $overridePolicyId = $e->salaryStructures->first()?->pf_policy_id;
+
+                // Auto-detect policy
+                $policy = PfPolicy::resolveForSalary($gross, $overridePolicyId);
+
+                return [
+                    'id'                    => $e->id,
+                    'name'                  => $e->name,
+                    'employee_id'           => $e->employee_id,
+                    'department'            => $e->department?->name,
+                    'gross'                 => $gross,
+                    'pf_policy_id'          => $policy?->id,           // ← detected policy
+                    'pf_employee'           => $policy?->employee_contribution ?? 0,
+                    'pf_employer'           => $policy?->employer_contribution ?? 0,
+                ];
+            });
 
         return Inertia::render('Payroll/Generate', [
             'employees'       => $employees,
             'existing_months' => PayrollMonth::select('year', 'month', 'status')->get(),
+            'pf_policies'     => $pfPolicies,
         ]);
     }
 
@@ -78,6 +96,8 @@ class PayrollController extends Controller
             'month'        => 'required|integer|min:1|max:12',
             'employee_ids' => 'nullable|array',
             'employee_ids.*' => 'exists:employees,id',
+            'pf_overrides'              => 'nullable|array',
+            'pf_overrides.*'            => 'nullable|integer|exists:pf_policies,id',
         ]);
 
         // Duplicate check
@@ -97,7 +117,12 @@ class PayrollController extends Controller
             'created_by'   => auth()->id(),
         ]);
 
-        $count = $this->payrollService->generate($payrollMonth, $request->employee_ids ?? []);
+
+        $count = $this->payrollService->generate(
+            $payrollMonth,
+            $request->employee_ids ?? [],
+            $request->pf_overrides ?? []
+        );
 
         return redirect()->route('payroll.show', $payrollMonth->id)
             ->with('success', "{$count} employees payroll generated successfully.");

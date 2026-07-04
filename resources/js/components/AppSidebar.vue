@@ -183,25 +183,25 @@ const mainNavItems: NavItem[] = [
 
     {
         title: 'Payroll',
-        href: route('payroll.index'),
+        href: "#",
         icon: BriefcaseBusiness,
-        // children: [
-        //     {
-        //         title: 'Payroll List',
-        //         href: route('payroll.index'),
-        //         icon: Building2,
-        //     },
-        //     {
-        //         title: 'Payslip',
-        //         href: '#',
-        //         icon: Award,
-        //     },
-        //     {
-        //         title: 'Salary Payment',
-        //         href: '#',
-        //         icon: Users,
-        //     },
-        // ],
+        children: [
+            {
+                title: 'Payroll List',
+                href: route('payroll.index'),
+                icon: Building2,
+            },
+            {
+                title: 'PF Policies',
+                href: route('pf-policies.index'),
+                icon: Award,
+            },
+            // {
+            //     title: 'Salary Payment',
+            //     href: '#',
+            //     icon: Users,
+            // },
+        ],
     },
     // ────────────────────────────────────────────────────────────────────
 

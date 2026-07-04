@@ -32,6 +32,7 @@ use App\Http\Controllers\DesignationController;
 use App\Http\Controllers\SalaryGradeController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\PayrollController;
+use App\Http\Controllers\PfPolicyController;
 
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -304,6 +305,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::match(['put', 'post'], '/update/{id}', [EmployeeController::class, 'update'])->name('update');
         Route::delete('/delete/{id}', [EmployeeController::class, 'destroy'])->name('destroy');
         Route::post('/toggle-status/{id}', [EmployeeController::class, 'toggleStatus'])->name('toggle-status');
+    });
+
+    // Provident Fund Policies
+    Route::prefix('pf-policies')->name('pf-policies.')->group(function () {
+        Route::get('/', [PfPolicyController::class, 'index'])->name('index');
+        Route::post('/',[PfPolicyController::class, 'store'])->name('store');
+        Route::put('/{id}',[PfPolicyController::class, 'update'])->name('update');
+        Route::delete('/delete/{id}',[PfPolicyController::class, 'destroy'])->name('destroy');
+        Route::post('/toggle-status/{id}',[PfPolicyController::class, 'toggleStatus'])->name('toggle-status');
     });
 
 

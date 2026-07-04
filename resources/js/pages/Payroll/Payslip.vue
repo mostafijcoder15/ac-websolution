@@ -77,10 +77,10 @@
             <!-- Actions (Print এ hide হবে) -->
             <div class="flex items-center justify-between mb-5 print:hidden">
                 <Link :href="route('payroll.show', detail.payroll_month.id)"
-                      class="text-gray-400 hover:text-gray-600 text-sm">← Back</Link>
+                      class="px-4 py-2 bg-red-600 text-white rounded-lg shadow hover:bg-blue-900 transition duration-200">← Back</Link>
                 <div class="flex gap-2">
                     <button @click="printPayslip"
-                            class="flex items-center gap-2 px-4 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
+                            class="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg shadow hover:bg-red-900 transition duration-200">
                         🖨️ Print
                     </button>
                     <button @click="downloadPdf"
