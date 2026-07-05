@@ -9,7 +9,9 @@ import { computed, ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { invoice } from '@/routes'
 import { toast } from 'vue3-toastify'
 import { type BreadcrumbItem } from '@/types'
-import flatpickr from 'flatpickr'
+import flatpickr from 'flatpickr' 
+
+import Treeselect from '@zanmato/vue3-treeselect'
 /* ---------------- Breadcrumb ---------------- */
 const breadcrumbs: BreadcrumbItem[] = [
   { title: 'Create Invoice', href: invoice().url },
@@ -31,7 +33,7 @@ const dueDateInput = ref<HTMLInputElement | null>(null)
 let invoiceFp: any = null
 let dueFp: any = null
 
- 
+
 
 /* ---------------- FORM ---------------- */
 const form = useForm({

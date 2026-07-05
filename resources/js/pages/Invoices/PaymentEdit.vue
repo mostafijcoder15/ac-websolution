@@ -183,7 +183,7 @@ const submit = () => {
 }
 
 const showBankFields = computed(() => {
-  return ['Card', 'Bank Deposit', 'Cheque'].includes(form.payment_method)
+  return ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque'].includes(form.payment_method)
 })
 
 const setAccountNo = () => {
@@ -426,6 +426,7 @@ const billingCurrency = (cycle) => {
                                 <option value="Cash" >Cash</option>
                                 <option value="Cheque">Cheque</option>
                                 <option value="Bank Deposit">Bank Deposit</option>
+                                <option value="Bank Transfer">Bank Transfer</option>
                                 <option value="Card">Card</option>
                                 <option value="Mobile Banking">Mobile Banking</option>
                                 <option value="Other">Other</option>

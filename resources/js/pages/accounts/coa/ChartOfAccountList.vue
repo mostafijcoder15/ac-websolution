@@ -6,7 +6,7 @@ import { toast } from 'vue3-toastify'
 // import axios from 'axios';
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
-import { Head, Link, router} from '@inertiajs/vue3';
+import { Head, Link, router, useForm} from '@inertiajs/vue3';
 import { Edit, Trash2 } from 'lucide-vue-next'
 
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -20,14 +20,32 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-const props = defineProps<{
-    accounts: {
-        type: Array<any>,
-        default: () => []
+const props = defineProps({
+    accounts: Object,
+    parents: Array,
+    filters: {
+        type: Object,
+        default: () => ({})
     }
-    parents: Array<any>;
+})
 
-}>();
+const form = useForm({
+    account_code: props.filters?.account_code ?? '',
+    account_name: props.filters?.account_name ?? '',
+    account_type: props.filters?.account_type ?? '',
+    account_category: props.filters?.account_category ?? '',
+    parent_id: props.filters?.parent_id ?? '',
+    status: props.filters?.status ?? '',
+})
+
+function filter() {
+    form.get(route('chart_of_accounts'))
+}
+
+function reset() {
+    form.reset()
+    router.get(route('chart_of_accounts'))
+}
 
 /* ---------------- Modal State ---------------- */
 
@@ -135,23 +153,135 @@ const accountCategoryColor = (type) => {
     <AppLayout :breadcrumbs="breadcrumbs">
 
         <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-            <div class="flex w-full items-center mt-4 mb-3">
+            <div class="bg-gray-200 shadow rounded-lg mb-2">
+            <div class="p-4">
 
-            <!-- Left Header -->
-            <h2 class="text-xl font-bold text-gray-800 tracking-wide">
-                 🏦 Chart of Account List
-            </h2>
+                <!-- Title -->
+                <div class="flex justify-between items-center mb-3">
+                    <h6 class="text-gray-900 font-semibold flex items-center">
+                        <i class="bi bi-funnel me-1 mr-1"></i> Filter
+                    </h6>
+                </div>
 
-            <!-- Right Side Buttons -->
-            <div class="ml-auto flex gap-2">
-                <button
-                    @click="openCreateAccountModal"
-                    class="px-4 py-2 rounded-md bg-red-700 text-white font-medium hover:bg-blue-900 transition"
-                >
-                    + Add Chart of Accounts
-                </button>
+                <form @submit.prevent="filter" class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+
+                        <!-- Account Code -->
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                Account Code
+                            </label>
+                            <input
+                                v-model="form.account_code"
+                                type="text"
+                                placeholder="Enter Account Code"
+                                class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                            />
+                        </div>
+
+                        <!-- Account Name -->
+                        <div class="md:col-span-3">
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                Account Name
+                            </label>
+                            <input
+                                v-model="form.account_name"
+                                type="text"
+                                placeholder="Enter Account Name"
+                                class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                            />
+                        </div>
+
+                        <!-- Account Type -->
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                Account Type
+                            </label>
+                            <select
+                                v-model="form.account_type"
+                                class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
+                            >
+                                <option value="">All Types</option>
+                                <option value="Asset">Asset</option>
+                                <option value="Liability">Liability</option>
+                                <option value="Equity">Equity</option>
+                                <option value="Income">Income</option>
+                                <option value="Expense">Expense</option>
+                            </select>
+                        </div>
+
+                        <!-- Category -->
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                Category
+                            </label>
+                            <select
+                                v-model="form.account_category"
+                                class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
+                            >
+                                <option value="">All Categories</option>
+                                <option value="Revenue">Revenue</option>
+                                <option value="COGS">COGS</option>
+                                <option value="Operating Expense">Operating Expense</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+
+                        <!-- Status -->
+                        <div class="md:col-span-1">
+                            <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                Status
+                            </label>
+                            <select
+                                v-model="form.status"
+                                class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
+                            >
+                                <option value="">All</option>
+                                <option :value="1">Active</option>
+                                <option :value="0">Inactive</option>
+                            </select>
+                        </div>
+
+                        <!-- Buttons -->
+                        <div class="md:col-span-2 flex gap-2">
+                            <button
+                                type="submit"
+                                class="flex items-center justify-center rounded-lg bg-blue-900 px-4 py-2 text-white hover:bg-blue-700"
+                            >
+                                <i class="bi bi-search mr-1"></i>
+                                Search
+                            </button>
+
+                            <button
+                                type="button"
+                                @click="reset"
+                                class="flex items-center justify-center rounded-lg bg-red-700 px-4 py-2 text-white hover:bg-red-500"
+                            >
+                                Reset
+                            </button>
+                        </div>
+
+                    </div>
+                </form>
+
             </div>
-
+        </div>
+            <div class="flex w-full items-center mt-4 mb-3">
+                <!-- Left Header -->
+                <h2 class="text-xl font-bold text-gray-800 tracking-wide">
+                    🏦 Chart of Account List
+                </h2>
+                <!-- Right Side Buttons -->
+                <div class="ml-auto flex gap-2">
+                    <button
+                        @click="openCreateAccountModal"
+                        class="px-4 py-2 rounded-md bg-red-700 text-white font-medium hover:bg-blue-900 transition"
+                    >
+                        + Add Chart of Accounts
+                    </button>
+                </div>
             </div>
 
 

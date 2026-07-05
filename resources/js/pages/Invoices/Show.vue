@@ -45,14 +45,14 @@ const paymentStatus = computed(() => {
   if (due <= 0) {
     return {
       text: 'Fully Paid',
-      class: 'bg-green-100 text-green-800'
+      class: 'bg-green-100 text-green-800 ring-1 ring-green-200'
     }
   }
 
   if (due > 0 && due < Number(props.invoice?.total_amount || 0)) {
     return {
       text: 'Partially Paid',
-      class: 'bg-yellow-100 text-yellow-800'
+      class: 'bg-yellow-100 text-yellow-800 ring-1 ring-yellow-200'
     }
   }
 
@@ -62,13 +62,13 @@ const paymentStatus = computed(() => {
   ) {
     return {
       text: 'Overdue',
-      class: 'bg-red-100 text-red-800'
+      class: 'bg-red-100 text-red-800 ring-1 ring-red-200'
     }
   }
 
   return {
     text: 'Unpaid',
-    class: 'bg-gray-100 text-gray-800'
+    class: 'bg-gray-100 text-gray-800 ring-1 ring-gray-200'
   }
 })
 
@@ -107,67 +107,68 @@ const showBankColumn = computed(() => {
 
     <AppLayout :breadcrumbs="breadcrumbs">
 
-        <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
+        <div class="flex h-full flex-1 flex-col gap-6 overflow-x-auto rounded-xl bg-gray-50/60 p-6">
+
             <!-- Header -->
-            <div class="flex justify-between items-start mb-4">
-                <div class="items-start gap-4">
-                    <!-- Logo -->
-                    <img
-                        src="/img/logo.png"
-                        alt="Company Logo"
-                        class="h-16 w-50 object-contain"
-                    />
+            <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                <div class="flex flex-col justify-between gap-6 sm:flex-row sm:items-start">
+                    <div class="flex flex-col items-start gap-4">
+                        <!-- Logo -->
+                        <img
+                            src="/img/logo.png"
+                            alt="Company Logo"
+                            class="h-16 w-50 object-contain"
+                        />
 
-                    <!-- Company Info -->
-                    <div>
-                        <h1
-                            class="text-[16px] text-[#4a627a] font-medium mb-[10px] border-l-[3px] border-[#0b3d91] pl-2"
-                        >
-                            Your Trusted IT Partner
-                        </h1>
+                        <!-- Company Info -->
+                        <div>
+                            <h1
+                                class="text-[16px] text-[#4a627a] font-semibold mb-2 tracking-wide"
+                            >
+                                Your Trusted IT Partner
+                            </h1>
 
-                        <p class="text-sm text-gray-900 mt-2">
-                            Shop #49, Anarkoli Super Market (4th Floor),
-                            Siddeswari, Dhaka-1217
-                        </p>
+                            <p class="text-sm text-gray-600 leading-relaxed">
+                                Shop #49, Anarkoli Super Market (4th Floor),
+                                Siddeswari, Dhaka-1217
+                            </p>
 
-                        <p class="text-sm text-gray-900">
-                            +880 1813672677
-                        </p>
+                            <p class="text-sm text-gray-600">
+                                +880 1813672677
+                            </p>
 
-                        <p class="text-sm text-gray-900">
-                            websolutioninfo24@gmail.com
-                        </p>
+                            <p class="text-sm text-gray-600">
+                                websolutioninfo24@gmail.com
+                            </p>
+                        </div>
+
                     </div>
 
-                </div>
+                    <div class="text-right">
+                        <h2 class="text-4xl font-extrabold tracking-tight text-blue-900">
+                            INVOICE
+                        </h2>
 
-                <div class="text-right mt-5">
-                    <h2 class="text-4xl font-bold text-blue-800">
-                        INVOICE
-                    </h2>
-
-                    <p class="mt-3 text-lg font-semibold text-blue-900">
-                        #{{ invoice.invoice_no }}
-                    </p>
+                        <p class="mt-3 inline-block rounded-md bg-blue-50 px-3 py-1 text-lg font-semibold text-blue-900">
+                            #{{ invoice.invoice_no }}
+                        </p>
+                    </div>
                 </div>
             </div>
-            <div class="h-[1px] bg-[#dddddd] rounded"></div>
 
             <!-- Bill To + Invoice Details -->
-
-            <div class="grid md:grid-cols-2 gap-4 mt-2">
+            <div class="grid md:grid-cols-2 gap-4">
                 <!-- Bill To Card -->
-                <div class="bg-white border border-gray-200 rounded-lg p-4">
-                    <div class="flex items-center mb-3">
+                <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+                    <div class="flex items-center mb-4">
                         <div class="w-1 h-5 bg-[#0b3d91] rounded mr-2"></div>
-                        <h3 class="text-base font-semibold text-[#0b3d91]">
+                        <h3 class="text-base font-semibold text-[#0b3d91] uppercase tracking-wide">
                             Bill To
                         </h3>
                     </div>
 
-                    <div class="space-y-1 text-sm leading-5">
-                        <p class="font-semibold text-gray-800">
+                    <div class="space-y-1.5 text-sm leading-6">
+                        <p class="font-semibold text-gray-900">
                             {{ invoice.client?.name }}
                         </p>
 
@@ -176,50 +177,58 @@ const showBankColumn = computed(() => {
                         </p>
 
                         <p class="text-gray-600">
-                            <span class="font-medium">Email:</span>
+                            <span class="font-medium text-gray-700">Email:</span>
                             {{ invoice.client?.email }}
                         </p>
 
                         <p class="text-gray-600">
-                            <span class="font-medium">Phone:</span>
+                            <span class="font-medium text-gray-700">Phone:</span>
                             {{ invoice.client?.phone }}
                         </p>
                     </div>
                 </div>
 
                 <!-- Invoice Details Card -->
-                <div class="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                    <div class="flex items-center mb-3">
+                <div class="bg-white border border-gray-200 rounded-xl p-5 shadow-sm">
+                    <div class="flex items-center mb-4">
                         <div class="w-1 h-5 bg-[#0b3d91] rounded mr-2"></div>
-                        <h3 class="text-base font-semibold text-[#0b3d91]">
+                        <h3 class="text-base font-semibold text-[#0b3d91] uppercase tracking-wide">
                             Invoice Details
                         </h3>
                     </div>
 
-                    <div class="space-y-2 text-sm">
+                    <div class="space-y-2.5 text-sm">
 
-                        <div class="flex justify-between border-b pb-1">
+                        <div class="flex justify-between border-b border-gray-100 pb-2">
                             <span class="text-gray-500">Invoice Date</span>
                             <span class="font-medium text-gray-800">
                                 {{ dayjs(invoice.invoice_date).format('DD MMM YYYY') }}
                             </span>
                         </div>
 
-                        <div v-if="invoice.due_date" class="flex justify-between border-b pb-1">
+                        <div v-if="invoice.due_date" class="flex justify-between border-b border-gray-100 pb-2">
                             <span class="text-gray-500">Due Date</span>
                             <span class="font-medium text-gray-800">
                                 {{ dayjs(invoice.due_date).format('DD MMM YYYY') }}
                             </span>
                         </div>
 
-                        <div class="flex justify-between items-center">
+                        <div class="flex justify-between items-center border-b border-gray-100 pb-2">
                             <span class="text-gray-500">Status</span>
 
                             <span
-                                class="px-2 py-0.5 rounded-full text-[11px] font-medium"
+                                class="px-2.5 py-1 rounded-full text-[11px] font-semibold"
                                 :class="paymentStatus.class"
                             >
                                 {{ paymentStatus.text }}
+                            </span>
+                        </div>
+
+                        <div class="flex justify-between items-start gap-4">
+                            <span class="text-gray-500 shrink-0">Notes</span>
+
+                            <span class="font-medium text-gray-800 text-right">
+                                {{ invoice.notes || '-' }}
                             </span>
                         </div>
 
@@ -229,36 +238,36 @@ const showBankColumn = computed(() => {
             </div>
 
             <!-- Summary -->
-             <div class="grid md:grid-cols-3 gap-3 mt-2">
+             <div class="grid md:grid-cols-3 gap-4">
 
-                <div class="bg-blue-50 rounded-lg p-3 text-center border border-blue-100">
-                    <p class="text-blue-600 text-xs font-medium uppercase tracking-wide">
+                <div class="bg-blue-50 rounded-xl p-4 text-center border border-blue-100 shadow-sm">
+                    <p class="text-blue-600 text-xs font-semibold uppercase tracking-wider">
                         Total Amount
                     </p>
 
-                    <p class="text-lg font-bold text-blue-700 mt-1">
+                    <p class="text-2xl font-bold text-blue-800 mt-1.5">
                         {{ billingCurrency(invoice?.currency) }}
                         {{ parseFloat(invoice?.total_amount || 0).toFixed(2) }}
                     </p>
                 </div>
 
-                <div class="bg-green-50 rounded-lg p-3 text-center border border-green-100">
-                    <p class="text-green-600 text-xs font-medium uppercase tracking-wide">
+                <div class="bg-green-50 rounded-xl p-4 text-center border border-green-100 shadow-sm">
+                    <p class="text-green-600 text-xs font-semibold uppercase tracking-wider">
                         Total Paid
                     </p>
 
-                    <p class="text-lg font-bold text-green-700 mt-1">
+                    <p class="text-2xl font-bold text-green-800 mt-1.5">
                         {{ billingCurrency(invoice?.currency) }}
                         {{ parseFloat(totalPaid).toFixed(2) }}
                     </p>
                 </div>
 
-                <div class="bg-red-50 rounded-lg p-3 text-center border border-red-100">
-                    <p class="text-red-600 text-xs font-medium uppercase tracking-wide">
+                <div class="bg-red-50 rounded-xl p-4 text-center border border-red-100 shadow-sm">
+                    <p class="text-red-600 text-xs font-semibold uppercase tracking-wider">
                         Due Amount
                     </p>
 
-                    <p class="text-lg font-bold text-red-700 mt-1">
+                    <p class="text-2xl font-bold text-red-800 mt-1.5">
                         {{ billingCurrency(invoice?.currency) }}
                         {{ parseFloat(dueAmount).toFixed(2) }}
                     </p>
@@ -267,21 +276,21 @@ const showBankColumn = computed(() => {
 
             <!----End header-->
 
-            <div class="flex w-full items-center mt-4 mb-3">
+            <div class="flex w-full items-center mt-2 mb-1">
                 <h2 class="text-lg font-bold text-gray-800 tracking-wide">
                     📦 Item / Service Details
                 </h2>
                 <div class="ml-auto flex gap-2">
                     <Link :href="`/payment/create/${invoice.id}`" class="text-end">
                     <button
-                        class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">
+                        class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900 transition-colors">
                         Add Payment
                     </button>
                 </Link>
                 </div>
             </div>
 
-            <!-- ITEMS TABLE -->
+            <!-- ITEMS TABLE (unchanged) -->
 
             <div class="bg-white border rounded-xl shadow-sm overflow-x-auto">
                 <table class="min-w-full text-sm">
@@ -350,10 +359,10 @@ const showBankColumn = computed(() => {
                 </table>
             </div>
 
-            <!-- Table -->
+            <!-- Payment History (unchanged) -->
             <div v-if="!props.invoice.payments || props.invoice.payments.length > 0">
-                <div class="mt-6">
-                    <h2 class="text-xl font-bold text-gray-800 tracking-wide">
+                <div class="mt-2 mb-1">
+                    <h2 class="text-lg font-bold text-gray-800 tracking-wide">
                         📦 Payment History
                     </h2>
                 </div>
@@ -465,6 +474,3 @@ const showBankColumn = computed(() => {
         </div>
     </AppLayout>
 </template>
-
-
-

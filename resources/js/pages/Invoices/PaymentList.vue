@@ -189,7 +189,8 @@ const showBankColumn = computed(() => {
                                     <option value="Cheque">Cheque</option>
                                     <option value="Cash">Cash</option>
                                     <option value="Card">Card</option>
-                                    <option value="Bank Deposit">Bank</option>
+                                    <option value="Bank Deposit">Bank Deposit</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
                                     <option value="Mobile Banking">Mobile Banking</option>
                                     <option value="Other">Other</option>
                                 </select>
@@ -288,7 +289,7 @@ const showBankColumn = computed(() => {
                             >
 
                                 <!-- Bank -->
-                                <template v-if="['Card','Bank Deposit','Cheque'].includes(payment.payment_method)">
+                                <template v-if="['Card','Bank Deposit','Bank Transfer','Cheque'].includes(payment.payment_method)">
                                     <div class="space-y-1">
 
                                         <div>

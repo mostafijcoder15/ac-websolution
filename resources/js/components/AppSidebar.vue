@@ -46,6 +46,7 @@ import {
     Building2,
     Award,
     BriefcaseBusiness,
+    FileText,
 
 } from 'lucide-vue-next';
 import AppLogo from './AppLogo.vue';
@@ -196,11 +197,11 @@ const mainNavItems: NavItem[] = [
                 href: route('pf-policies.index'),
                 icon: Award,
             },
-            // {
-            //     title: 'Salary Payment',
-            //     href: '#',
-            //     icon: Users,
-            // },
+            {
+                title: 'Payroll Report',
+                href: route('payroll-report.report'),
+                icon: FileText,
+            },
         ],
     },
     // ────────────────────────────────────────────────────────────────────

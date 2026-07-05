@@ -19,17 +19,93 @@ class JournalEntryController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
+        $fromDate = null;
+        $toDate = null;
+
+        // Parse Dates
+        if ($request->filled('from_date')) {
+            try {
+                $fromDate = $this->parseDate($request->from_date);
+            } catch (\Exception $e) {
+                $fromDate = null;
+            }
+        }
+
+        if ($request->filled('to_date')) {
+            try {
+                $toDate = $this->parseDate($request->to_date);
+            } catch (\Exception $e) {
+                $toDate = null;
+            }
+        }
+
+        // Validate Date Range
+        if ($fromDate && $toDate && $fromDate > $toDate) {
+            return back()->with('error', 'From date cannot be greater than to date');
+        }
+
         $journals = JournalEntry::query()
             ->withSum('details as total_debit', 'debit')
             ->withSum('details as total_credit', 'credit')
-            ->orderByDesc('id')
-            ->paginate(40);
+
+            ->when($request->filled('voucher_no'), function ($q) use ($request) {
+                $q->where('voucher_no', 'like', '%' . $request->voucher_no . '%');
+            })
+
+            ->when($request->filled('transaction_type'), function ($q) use ($request) {
+                $q->where('transaction_type', $request->transaction_type);
+            })
+
+            ->when($fromDate && $toDate, function ($q) use ($fromDate, $toDate) {
+                $q->whereBetween('transaction_date', [$fromDate, $toDate]);
+            })
+
+            ->when($fromDate && !$toDate, function ($q) use ($fromDate) {
+                $q->whereDate('transaction_date', '>=', $fromDate);
+            })
+
+            ->when(!$fromDate && $toDate, function ($q) use ($toDate) {
+                $q->whereDate('transaction_date', '<=', $toDate);
+            })
+
+            ->orderByDesc('transaction_date')
+            ->paginate(40)
+            ->withQueryString();
 
         return Inertia::render('Journal/Index', [
-            'journals' => $journals
+            'journals' => $journals,
+            'filters' => $request->only([
+                'voucher_no',
+                'transaction_type',
+                'from_date',
+                'to_date',
+            ]),
         ]);
+    }
+
+     private function parseDate($dateString)
+    {
+        $dateString = trim($dateString);
+
+        // Try different date formats
+        $formats = ['d-m-Y', 'Y-m-d', 'm/d/Y', 'd/m/Y'];
+
+        foreach ($formats as $format) {
+            try {
+                return Carbon::createFromFormat($format, $dateString)->format('Y-m-d');
+            } catch (\Exception $e) {
+                continue;
+            }
+        }
+
+        // Try Carbon's natural parsing as last resort
+        try {
+            return Carbon::parse($dateString)->format('Y-m-d');
+        } catch (\Exception $e) {
+            throw new \Exception("Invalid date format: $dateString");
+        }
     }
 
 
@@ -197,7 +273,7 @@ class JournalEntryController extends Controller
                 $journal->transaction_date
             )->format('d-m-Y');
         }
-        
+
         $accounts = ChartOfAccount::where('is_active', 1)
         ->orderBy('account_code')
         ->get([

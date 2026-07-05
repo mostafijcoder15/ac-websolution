@@ -345,8 +345,8 @@
                                    class="w-full border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500" />
                         </div>
 
-                        <div class="overflow-y-auto max-h-96">
-                            <table class="w-full text-sm">
+                        <div class="overflow-x-auto overflow-y-auto max-h-96">
+                            <table class="min-w-[1100px] w-full text-sm">
                                 <thead class="bg-gray-50 sticky top-0">
                                     <tr>
                                         <th class="px-4 py-2 w-10">

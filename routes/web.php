@@ -33,6 +33,7 @@ use App\Http\Controllers\SalaryGradeController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PfPolicyController;
+use App\Http\Controllers\PayrollReportController;
 
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -333,7 +334,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/{payroll}/approve',[PayrollController::class, 'approve'])->name('approve');
         Route::post('/{payroll}/bulk-pay',[PayrollController::class, 'bulkPay'])->name('bulk-pay');
 
+        // Payroll Report
+
     });
+
+    Route::get('/payroll-report', [PayrollReportController::class, 'index'])->name('payroll-report.report');
 
 });
 

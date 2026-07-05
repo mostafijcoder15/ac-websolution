@@ -176,7 +176,7 @@ class PaymentController extends Controller
             ->get();
 
         $accounts = ChartOfAccount::where('is_active', 1)
-            ->where('account_type', 'Asset')
+            //->where('account_type', 'Asset')
             ->orderBy('account_code')
             ->get([
                 'id',
@@ -404,7 +404,7 @@ class PaymentController extends Controller
             'mobileBanking' => Bank::where('bank_type','mobile_banking')->where('status',1)->get(['id','bank_name']),
             'mobileAccount' => BankBranch::where('branch_type','mobile')->where('status',1)->get(),
             'accounts' => ChartOfAccount::where('is_active',1)
-                ->where('account_type','Asset')
+                //->where('account_type','Asset')
                 ->orderBy('account_code')
                 ->get(['id','account_code','account_name','account_type','parent_id'])
         ]);

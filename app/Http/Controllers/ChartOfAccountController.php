@@ -13,7 +13,7 @@ class ChartOfAccountController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
         $accounts = ChartOfAccount::with('parent:id,account_name')
             ->select(
@@ -27,8 +27,34 @@ class ChartOfAccountController extends Controller
                 'opening_balance',
                 'is_active'
             )
+
+            ->when($request->filled('account_code'), function ($q) use ($request) {
+                $q->where('account_code', 'like', '%' . $request->account_code . '%');
+            })
+
+            ->when($request->filled('account_name'), function ($q) use ($request) {
+                $q->where('account_name', 'like', '%' . $request->account_name . '%');
+            })
+
+            ->when($request->filled('account_type'), function ($q) use ($request) {
+                $q->where('account_type', $request->account_type);
+            })
+
+            ->when($request->filled('account_category'), function ($q) use ($request) {
+                $q->where('account_category', $request->account_category);
+            })
+
+            ->when($request->filled('parent_id'), function ($q) use ($request) {
+                $q->where('parent_id', $request->parent_id);
+            })
+
+            ->when($request->status !== null && $request->status !== '', function ($q) use ($request) {
+                $q->where('is_active', $request->status);
+            })
+
             ->orderBy('account_code')
-            ->paginate(40);
+            ->paginate(40)
+            ->withQueryString();
 
         $parents = ChartOfAccount::select(
                 'id',
@@ -40,9 +66,47 @@ class ChartOfAccountController extends Controller
 
         return Inertia::render('accounts/coa/ChartOfAccountList', [
             'accounts' => $accounts,
-            'parents' => $parents
+            'parents' => $parents,
+            'filters' => $request->only([
+                'account_code',
+                'account_name',
+                'account_type',
+                'account_category',
+                'parent_id',
+                'status',
+            ]),
         ]);
     }
+    // public function index2()
+    // {
+    //     $accounts = ChartOfAccount::with('parent:id,account_name')
+    //         ->select(
+    //             'id',
+    //             'account_code',
+    //             'account_name',
+    //             'account_type',
+    //             'account_category',
+    //             'parent_id',
+    //             'level',
+    //             'opening_balance',
+    //             'is_active'
+    //         )
+    //         ->orderBy('account_code')
+    //         ->paginate(40);
+
+    //     $parents = ChartOfAccount::select(
+    //             'id',
+    //             'account_name as name',
+    //             'parent_id'
+    //         )
+    //         ->orderBy('account_code')
+    //         ->get();
+
+    //     return Inertia::render('accounts/coa/ChartOfAccountList', [
+    //         'accounts' => $accounts,
+    //         'parents' => $parents
+    //     ]);
+    // }
 
     /**
      * Show the form for creating a new resource.

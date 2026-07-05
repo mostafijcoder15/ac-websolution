@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
 import { journal_entries } from '@/routes';
-// import { reactive } from 'vue';
-// import axios from 'axios';
+import { ref, onMounted, onBeforeUnmount} from 'vue';
+import flatpickr from 'flatpickr'
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
-import { Head, Link, router} from '@inertiajs/vue3';
+import { Head, Link, router, useForm} from '@inertiajs/vue3';
 import { Edit, Trash2, Eye } from 'lucide-vue-next'
 import dayjs from "dayjs";
 
 import type { Paginator } from '@/types/pagination';
-// import { route } from 'ziggy-js';
+
 
 //const page = usePage();
 //const auth_user = page.props.auth.user
@@ -32,27 +32,40 @@ interface Journal {
     total_credit: number | string
 }
 
+interface Filters {
+    voucher_no?: string | null
+    transaction_type?: string | null
+    from_date?: string | null
+    to_date?: string | null
+}
+
 
 const props = defineProps<{
-    journals: Paginator<Journal>
+    journals: Paginator<Journal>,
+    filters:  Filters
 }>()
 
-// const filters = reactive({
-//   name: props.filters?.name || "",
+const form = useForm({
+    voucher_no: props.filters?.voucher_no ?? '',
+    transaction_type: props.filters?.transaction_type ?? '',
+    from_date: props.filters?.from_date ?? '',
+    to_date: props.filters?.to_date ?? '',
+})
 
-// });
+// Refs for flatpickr
+const fromDateRef = ref<HTMLInputElement | null>(null)
+const toDateRef = ref<HTMLInputElement | null>(null)
+let fpFrom: flatpickr.Instance | null = null
+let fpTo: flatpickr.Instance | null = null
 
+function filter() {
+    form.get(route('journal_entries'))
+}
 
-
-// function search() {
-//   router.get(client(), filters, { preserveState: true, replace: true });
-// }
-
-// reset all filters and dropdowns
-// function resetFilters() {
-//     filters.name = '';
-//     router.get(client(), {}, { preserveState: true, replace: true });
-// }
+function reset() {
+    form.reset() // reset all fields
+    router.get(route('journal_entries')) // no params sent
+}
 
 function confirmDelete(id:any) {
   Swal.fire({
@@ -85,34 +98,39 @@ const transactionTypeCycleLabel = (cycle) => {
   return '-'
 }
 
-// const confirmToggle = (member, event) => {
-//     const newStatus = member.status == 1 ? 0 : 1
-//     const statusText = newStatus == 1 ? 'activate' : 'deactivate'
+onMounted(() => {
 
-//     // Prevent immediate checkbox change
-//     event.target.checked = member.status == 1
+  // From Date
+  fpFrom = flatpickr(fromDateRef.value!, {
+    dateFormat: 'd-m-Y',
+    defaultDate: form.from_date || null, // ✅ NO auto today
+    maxDate: 'today',
+    onChange: (_, dateStr) => {
+      form.from_date = dateStr
 
-//     Swal.fire({
-//         title: `Are you sure you want to ${statusText} this member?`,
-//         icon: 'warning',
-//         showCancelButton: true,
-//         confirmButtonText: 'Yes',
-//         cancelButtonText: 'No',
-//         reverseButtons: true
-//     }).then((result) => {
-//         if (result.isConfirmed) {
-//             router.post(`/membership/toggle-status/${member.id}`, {}, {
-//                 preserveScroll: true,
-//                 onSuccess: () => {
-//                     // Update status only after confirmation
-//                     member.status = newStatus
-//                     Swal.fire('Updated!', 'Member status has been updated.', 'success')
-//                 }
-//             })
-//         }
-//         // else do nothing, toggle visually stays in original state
-//     })
-// }
+      if (fpTo) {
+        fpTo.set('minDate', dateStr)
+      }
+    }
+  })
+
+  // To Date
+  fpTo = flatpickr(toDateRef.value!, {
+    dateFormat: 'd-m-Y',
+    defaultDate: form.to_date || null, // ✅ NO auto today
+    maxDate: 'today',
+    minDate: form.from_date || null,
+    onChange: (_, dateStr) => {
+      form.to_date = dateStr
+    }
+  })
+})
+
+onBeforeUnmount(() => {
+  if (fpFrom) fpFrom.destroy()
+  if (fpTo) fpTo.destroy()
+})
+
 
 </script>
 
@@ -120,7 +138,118 @@ const transactionTypeCycleLabel = (cycle) => {
     <Head title="Journal Entries List" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-            <Link :href="`journal-entries/create`" class="text-end "><button class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">Add New </button></Link>
+            <div class="bg-gray-200 shadow rounded-lg mb-2">
+                <div class="p-4">
+
+                    <div class="flex justify-between items-center mb-3">
+                        <h6 class="text-gray-900 font-semibold flex items-center">
+                            <i class="bi bi-funnel mr-1"></i> Filter
+                        </h6>
+                    </div>
+
+                    <form @submit.prevent="filter">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+
+                            <!-- Journal No -->
+                            <div class="md:col-span-4">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                    Journal No
+                                </label>
+
+                                <input
+                                    v-model="form.voucher_no"
+                                    type="text"
+                                    placeholder="Search Journal No"
+                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                                />
+                            </div>
+
+                            <!-- From Date -->
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                    From Date
+                                </label>
+
+                                <input
+                                    ref="fromDateRef"
+                                    type="text"
+                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                        text-sm text-gray-900"
+                                    placeholder="DD-MM-YYYY"
+                                />
+                            </div>
+
+                            <!-- To Date -->
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                    To Date
+                                </label>
+
+                                <input
+                                    ref="toDateRef"
+                                    type="text"
+                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                    text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-50"
+                                    placeholder="DD-MM-YYYY"
+                                />
+                            </div>
+
+                            <!-- Transaction Type -->
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">
+                                    Transaction Type
+                                </label>
+
+                                <select
+                                    v-model="form.transaction_type"
+                                    class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
+                                >
+                                    <option value="">All</option>
+                                    <option value="sale">Sale</option>
+                                    <option value="purchase">Purchase</option>
+                                    <option value="receipt">Receipt</option>
+                                    <option value="payment">Payment</option>
+                                </select>
+                            </div>
+
+                            <!-- Buttons -->
+                            <div class="md:col-span-2 flex gap-2">
+
+                                <button
+                                    type="submit"
+                                    class="bg-blue-900 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+                                >
+                                    Search
+                                </button>
+
+                                <button
+                                    type="button"
+                                    @click="reset"
+                                    class="bg-red-700 text-white px-4 py-2 rounded-lg hover:bg-red-500"
+                                >
+                                    Reset
+                                </button>
+
+                            </div>
+
+                        </div>
+                    </form>
+
+                </div>
+            </div>
+
+
+             <div class="flex w-full items-center mt-4 mb-3">
+                <!-- Left Header -->
+                <h2 class="text-xl font-bold text-gray-800 tracking-wide">
+                    🏦 Journal List
+                </h2>
+                <!-- Right Side Buttons -->
+                <div class="ml-auto flex gap-2">
+                    <Link :href="`journal-entries/create`" class="text-end "><button class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">Add New </button></Link>
+                </div>
+            </div>
              <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
                 <table class="min-w-full border-collapse text-left text-sm">
                     <thead class="sticky top-0 bg-blue-900 text-gray-100 text-bold">

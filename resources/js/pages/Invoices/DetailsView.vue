@@ -192,6 +192,7 @@ const transactionTypeCycleLabel = (cycle) => {
                                         'bg-purple-50 text-purple-700 border-purple-200': salesDetails.payment_type === 'Cash',
                                         'bg-indigo-50 text-indigo-700 border-indigo-200': salesDetails.payment_type === 'Cheque',
                                         'bg-emerald-50 text-emerald-700 border-emerald-200': salesDetails.payment_type === 'Bank Deposit',
+                                        'bg-sky-50 text-sky-700 border-sky-200': salesDetails.payment_type === 'Bank Transfer',
                                         'bg-blue-50 text-blue-700 border-blue-200': salesDetails.payment_type === 'Card',
                                         'bg-pink-50 text-pink-700 border-pink-200': salesDetails.payment_type === 'Mobile Banking',
                                         'bg-gray-50 text-gray-700 border-gray-300': salesDetails.payment_type === 'Other'
