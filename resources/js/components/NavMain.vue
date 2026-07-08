@@ -11,13 +11,15 @@ import {
 import { Link, usePage } from '@inertiajs/vue3'
 import { type NavItem } from '@/types'
 import { ChevronDown } from 'lucide-vue-next'
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 
 const props = defineProps<{
   items: NavItem[]
 }>()
 
 const page = usePage()
+ 
+
 
 /**
  * Extract a plain pathname from any href value:
@@ -90,6 +92,18 @@ onMounted(() => {
 const toggleGroup = (title: string) => {
   openGroups.value[title] = !openGroups.value[title]
 }
+
+watch(
+  () => page.url,
+  () => {
+    props.items.forEach(item => {
+      if (item.children?.length && isGroupActive(item)) {
+        openGroups.value[item.title] = true
+      }
+    })
+  },
+  { immediate: true }
+)
 </script>
 
 <template>

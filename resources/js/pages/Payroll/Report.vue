@@ -14,41 +14,60 @@ const props = defineProps({
     filters:        Object,
     yearSummary:    Array,
     months:         Object,
+    employeeSummary:Object,
     details:        Object,
     departments:    Array,
     availableYears: Array,
 })
 
 // ─── Filter State ─────────────────────────────────────────────────
-const activeTab      = ref<'monthly' | 'detail'>('monthly')
+const activeTab      = ref<'monthly' | 'employee' | 'detail'>('monthly')
 const filterYear     = ref(props.filters?.year ?? '')
 const filterMonth    = ref(props.filters?.month ?? '')
 const filterDept     = ref(props.filters?.department_id ?? '')
 const filterStatus   = ref(props.filters?.payment_status ?? '')
 const filterSearch   = ref(props.filters?.search ?? '')
 
-const months = [
-    { value: 1,  label: 'January' },   { value: 2,  label: 'February' },
-    { value: 3,  label: 'March' },     { value: 4,  label: 'April' },
-    { value: 5,  label: 'May' },       { value: 6,  label: 'June' },
-    { value: 7,  label: 'July' },      { value: 8,  label: 'August' },
-    { value: 9,  label: 'September' }, { value: 10, label: 'October' },
-    { value: 11, label: 'November' },  { value: 12, label: 'December' },
+// was: const months = [ ... ]
+const monthList = [
+  { value: 1, label: 'January' }, { value: 2, label: 'February' },
+  { value: 3, label: 'March' }, { value: 4, label: 'April' },
+  { value: 5, label: 'May' }, { value: 6, label: 'June' },
+  { value: 7, label: 'July' }, { value: 8, label: 'August' },
+  { value: 9, label: 'September' }, { value: 10, label: 'October' },
+  { value: 11, label: 'November' }, { value: 12, label: 'December' },
 ]
 
 function monthLabel(val) {
-    return months.find(m => m.value == val)?.label ?? val
+  return monthList.find(m => m.value == val)?.label ?? val
 }
 
 // ─── Apply Filter ─────────────────────────────────────────────────
+// function applyFilter() {
+//     router.get(route('payroll-report.report'), {
+//         year:           filterYear.value   || undefined,
+//         month:          filterMonth.value  || undefined,
+//         department_id:  filterDept.value   || undefined,
+//         payment_status: filterStatus.value || undefined,
+//         search:         filterSearch.value || undefined,
+//     }, { preserveState: true, replace: true })
+// }
+
 function applyFilter() {
-    router.get(route('payroll.report'), {
+    router.get(route('payroll-report.report'), {
         year:           filterYear.value   || undefined,
         month:          filterMonth.value  || undefined,
         department_id:  filterDept.value   || undefined,
         payment_status: filterStatus.value || undefined,
         search:         filterSearch.value || undefined,
-    }, { preserveState: true, replace: true })
+    }, {
+        preserveState: true,
+        preserveScroll: true,
+        replace: true,
+        onError: (errors) => {
+            console.error('Filter request failed:', errors)
+        },
+    })
 }
 
 function resetFilter() {
@@ -61,12 +80,25 @@ function resetFilter() {
 }
 
 // Search debounce
-let searchTimer: any = null
+// let searchTimer: any = null
+// watch(filterSearch, () => {
+//     clearTimeout(searchTimer)
+//     searchTimer = setTimeout(applyFilter, 400)
+// })
+
+let searchTimer: ReturnType<typeof setTimeout> | null = null
 watch(filterSearch, () => {
-    clearTimeout(searchTimer)
+    if (searchTimer) clearTimeout(searchTimer)
     searchTimer = setTimeout(applyFilter, 400)
 })
 
+watch(() => props.filters, (f) => {
+    filterYear.value   = f?.year ?? ''
+    filterMonth.value  = f?.month ?? ''
+    filterDept.value   = f?.department_id ?? ''
+    filterStatus.value = f?.payment_status ?? ''
+    filterSearch.value = f?.search ?? ''
+}, { deep: true })
 // ─── Summary Totals ───────────────────────────────────────────────
 const grandTotal = computed(() => ({
     gross: props.yearSummary.reduce((s, y) => s + parseFloat(y.total_gross || 0), 0),
@@ -101,8 +133,7 @@ function payStatusClass(status) {
 <template>
     <Head title="Payroll Report"/>
     <AppLayout :breadcrumbs="breadcrumbs">
-        <div class="flex h-full flex-1 flex-col gap-4 p-4">
-
+        <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
             <!-- Header -->
             <div class="flex items-center justify-between">
                 <div>
@@ -132,53 +163,59 @@ function payStatusClass(status) {
             </div>
 
             <!-- ── Filters ─────────────────────────────────────── -->
-            <div class="bg-white rounded-xl border shadow-sm p-4">
-                <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="bg-gray-200 shadow rounded-lg mb-2">
+                <div class="p-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <h6 class="text-gray-900 font-semibold flex items-center">
+                            <i class="bi bi-funnel mr-1"></i> Filter
+                        </h6>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
 
-                    <!-- Year -->
-                    <select v-model="filterYear" @change="applyFilter"
-                            class="rounded-md border border-indigo-200 px-3 py-2 text-sm text-gray-700">
-                        <option value="">All Years</option>
-                        <option v-for="y in availableYears" :key="y" :value="y">{{ y }}</option>
-                    </select>
+                        <!-- Year -->
+                        <select v-model="filterYear" @change="applyFilter"
+                                class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3">
+                            <option value="">All Years</option>
+                            <option v-for="y in availableYears" :key="y" :value="y">{{ y }}</option>
+                        </select>
 
-                    <!-- Month -->
-                    <select v-model="filterMonth" @change="applyFilter"
-                            class="rounded-md border border-indigo-200 px-3 py-2 text-sm text-gray-700">
-                        <option value="">All Months</option>
-                        <option v-for="m in months" :key="m.value" :value="m.value">{{ m.label }}</option>
-                    </select>
+                        <!-- Month -->
+                        <select v-model="filterMonth" @change="applyFilter"
+                        class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3">
+                            <option value="">All Months</option>
+                            <option v-for="m in monthList" :key="m.value" :value="m.value">{{ m.label }}</option>
+                        </select>
 
-                    <!-- Department -->
-                    <select v-model="filterDept" @change="applyFilter"
-                            class="rounded-md border border-indigo-200 px-3 py-2 text-sm text-gray-700">
-                        <option value="">All Departments</option>
-                        <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
-                    </select>
+                        <!-- Department -->
+                        <select v-model="filterDept" @change="applyFilter"
+                                class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3">
+                            <option value="">All Departments</option>
+                            <option v-for="d in departments" :key="d.id" :value="d.id">{{ d.name }}</option>
+                        </select>
 
-                    <!-- Payment Status -->
-                    <select v-model="filterStatus" @change="applyFilter"
-                            class="rounded-md border border-indigo-200 px-3 py-2 text-sm text-gray-700">
-                        <option value="">All Status</option>
-                        <option value="paid">Paid</option>
-                        <option value="unpaid">Unpaid</option>
-                        <option value="partial">Partial</option>
-                        <option value="hold">Hold</option>
-                    </select>
+                        <!-- Payment Status -->
+                        <select v-model="filterStatus" @change="applyFilter"
+                                class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3">
+                            <option value="">All Status</option>
+                            <option value="paid">Paid</option>
+                            <option value="unpaid">Unpaid</option>
+                            <option value="partial">Partial</option>
+                            <option value="hold">Hold</option>
+                        </select>
 
-                    <!-- Search -->
-                    <input v-model="filterSearch"
-                           type="text" placeholder="Search employee..."
-                           class="rounded-md border border-indigo-200 px-3 py-2 text-sm text-gray-700
-                                  focus:outline-none focus:ring-2 focus:ring-indigo-400 col-span-2 lg:col-span-1"/>
+                        <!-- Search -->
+                        <input v-model="filterSearch"
+                            type="text" placeholder="Search employee..."
+                            class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"/>
 
-                    <!-- Reset -->
-                    <button @click="resetFilter"
-                            class="px-3 py-2 text-sm border border-gray-200 text-gray-600
-                                   rounded-md hover:bg-gray-50 transition">
-                        ✕ Reset
-                    </button>
+                        <!-- Reset -->
+                        <button @click="resetFilter"
+                                class="bg-red-700 text-white px-4 py-2 rounded-lg hover:bg-red-500">
+                            ✕ Reset
+                        </button>
 
+                    </div>
                 </div>
             </div>
 
@@ -190,6 +227,13 @@ function payStatusClass(status) {
                             ? 'bg-white text-blue-900 shadow'
                             : 'text-gray-500 hover:text-gray-700'">
                     Monthly Summary
+                </button>
+                <button @click="activeTab = 'employee'"
+                        class="px-4 py-1.5 text-sm rounded-md transition font-medium"
+                        :class="activeTab === 'employee'
+                        ? 'bg-white text-blue-900 shadow'
+                        : 'text-gray-500 hover:text-gray-700'">
+                    Employee Wise Total
                 </button>
                 <button @click="activeTab = 'detail'"
                         class="px-4 py-1.5 text-sm rounded-md transition font-medium"
@@ -297,6 +341,47 @@ function payStatusClass(status) {
                               ? 'bg-blue-900 text-white border-blue-900'
                               : 'text-gray-600 border-gray-200 hover:bg-gray-50'"
                           v-html="link.label"/>
+                </div>
+            </div>
+
+            <div v-if="activeTab === 'employee'" class="bg-white rounded-xl border shadow-sm overflow-hidden">
+                <table class="w-full text-sm">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Employee</th>
+                            <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Department</th>
+                            <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Months Paid</th>
+                            <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500">Total Gross</th>
+                            <th class="px-4 py-3 text-right text-xs font-semibold text-red-500">Total Deduction</th>
+                            <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-500">Total PF (Emp)</th>
+                            <th class="px-4 py-3 text-right text-xs font-semibold text-green-600">Total Net Pay</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="e in employeeSummary.data" :key="e.employee_id" class="border-t hover:bg-gray-50 transition">
+                            <td class="px-4 py-3">
+                                <p class="font-medium text-gray-800">{{ e.employee_name }}</p>
+                                <p class="text-xs text-gray-400 font-mono">{{ e.employee_code }}</p>
+                            </td>
+                            <td class="px-4 py-3 text-gray-500 text-xs">{{ e.department_name ?? '—' }}</td>
+                            <td class="px-4 py-3 text-center text-gray-600">{{ e.months_count }}</td>
+                            <td class="px-4 py-3 text-right text-gray-700">৳ {{ formatAmount(e.total_gross) }}</td>
+                            <td class="px-4 py-3 text-right text-red-500">৳ {{ formatAmount(e.total_deduction) }}</td>
+                            <td class="px-4 py-3 text-right text-indigo-600">৳ {{ formatAmount(e.total_pf_employee) }}</td>
+                            <td class="px-4 py-3 text-right font-semibold text-green-700">৳ {{ formatAmount(e.total_net) }}</td>
+                        </tr>
+                        <tr v-if="employeeSummary.data?.length === 0">
+                            <td colspan="7" class="px-4 py-8 text-center text-gray-400">No records found</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div v-if="employeeSummary.last_page > 1" class="flex justify-center gap-1 p-4 border-t">
+                    <Link v-for="link in employeeSummary.links" :key="link.label"
+                        :href="link.url ?? '#'"
+                        class="px-3 py-1 text-sm rounded border transition"
+                        :class="link.active ? 'bg-blue-900 text-white border-blue-900' : 'text-gray-600 border-gray-200 hover:bg-gray-50'"
+                        v-html="link.label"/>
                 </div>
             </div>
 

@@ -247,6 +247,13 @@ function confirmDelete(id:any) {
                                     <button  @click="confirmDelete(client.id)" class="text-red-600 hover:text-red-800 rounded-md border border-blue-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
                                     <Trash2 class="w-5 h-5" />
                                     </button>
+
+                                     <Link :href="`client-statement/${client.id}`">
+                                        <button class="text-green-600 hover:text-green-800 rounded-md border border-green-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
+                                        <Eye class="w-5 h-5" />
+                                        </button>
+                                    </Link>
+
                                      <!-- <Link :href="`client/show/${client.id}`">
                                         <button class="text-green-600 hover:text-green-800 rounded-md border border-green-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
                                         <Eye class="w-5 h-5" />

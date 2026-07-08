@@ -10,20 +10,6 @@ import {
 } from '@/components/ui/sidebar';
 import {
     dashboard,
-    client,
-    users,
-    logout,
-    change_password,
-    service_category,
-    purchase,
-    bank,
-    chart_of_accounts,
-    journal_entries,
-    ledger_report,
-    loan,
-    invoice,
-    index as paymentReport,
-    clientOutstanding,
 } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/vue3';
@@ -54,22 +40,37 @@ import AppLogo from './AppLogo.vue';
 const mainNavItems: NavItem[] = [
     {
         title: 'Dashboard',
-        href: dashboard(),
+        href: route('dashboard'),
         icon: LayoutGrid,
     },
+
+
     {
-        title: 'Clients',
-        href: client(),
+        title: 'Client Management',
+        href: "#",
         icon: BadgeCheck,
+        children: [
+            {
+                title: 'Clients',
+                href: route('client'),
+                icon: Building2,
+            },
+            {
+                title: 'Client Report',
+                href: route('clientOutstanding'),
+                icon: FileBarChart,
+            },
+
+        ],
     },
     {
         title: 'Vendor',
-        href: '/vendor',
+        href: route('vendor'),
         icon: Store,
     },
     {
         title: 'Settings',
-        href: service_category(),
+        href: route('service_category'),
         icon: Settings,
         matchPaths: ['/category', '/items'],
     },
@@ -77,7 +78,7 @@ const mainNavItems: NavItem[] = [
     // ── Bank Settings — stays active on both /bank and /bank-branch tabs ──
     {
         title: 'Bank Settings',
-        href: bank(),           // default tab: /bank
+        href: route('bank'),          // default tab: /bank
         icon: Settings,
         matchPaths: ['/bank', '/bank-branch'],  // also active on Branch tab
     },
@@ -85,43 +86,39 @@ const mainNavItems: NavItem[] = [
 
     {
         title: 'Finance Management',
-        href: loan(),
+        href: route('loan'),
         icon: Landmark,
         matchPaths: ['/loan', '/microfinance-institute', '/investor'],
     },
     {
         title: 'Purchase',
-        href: purchase(),
+        href: route('purchase'),
         icon: LucideShoppingBag,
     },
     {
         title: 'Sales Invoice',
-        href: invoice(),
+        href: route('invoice'),
         icon: TrendingUp,
     },
-    {
-        title: 'Client Report',
-        href: clientOutstanding(),
-        icon: FileBarChart,
-    },
+
     {
         title: 'Payment Report',
-        href: paymentReport(),
+        href: route('index'),
         icon: BarChart3,
     },
     {
         title: 'Chart of Account',
-        href: chart_of_accounts(),
+        href: route('chart_of_accounts'),
         icon: Settings,
     },
     {
         title: 'Journal Entries',
-        href: journal_entries(),
+        href: route('journal_entries'),
         icon: BookOpen,
     },
     {
         title: 'Account Reports',
-        href: ledger_report(),
+        href: route('ledger_report'),
         icon: BarChart,
         matchPaths: ['/reports/ledger', '/reports/trial-balance', '/reports/profit-loss', '/reports/balance-sheet'],
     },
@@ -208,17 +205,17 @@ const mainNavItems: NavItem[] = [
 
     {
         title: 'Admin Users',
-        href: users(),
+        href: route('users'),
         icon: Users,
     },
     {
         title: 'Change Password',
-        href: change_password(),
+        href: route('change_password'),
         icon: Lock,
     },
     {
         title: 'Log out',
-        href: logout(),
+        href: route('logout'),
         icon: LogoutIcon,
     },
 ];

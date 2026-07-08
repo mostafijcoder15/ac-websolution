@@ -334,6 +334,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/{payroll}/approve',[PayrollController::class, 'approve'])->name('approve');
         Route::post('/{payroll}/bulk-pay',[PayrollController::class, 'bulkPay'])->name('bulk-pay');
 
+        Route::delete('/delete/{id}', [PayrollController::class, 'destroy'])->name('destroy');
+
         // Payroll Report
 
     });

@@ -7,6 +7,7 @@ use App\Models\PayrollMonth;
 use App\Models\PayrollDetail;
 use App\Models\Employee;
 use App\Models\PfPolicy;
+use App\Models\ProvidentFund;
 use App\Services\PayrollService;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -283,5 +284,36 @@ class PayrollController extends Controller
         return $pdf->download(
             'Payslip-'.$detail->employee->employee_id.'.pdf'
         );
+    }
+
+
+    public function destroy($id)
+    {
+        $payroll = PayrollMonth::findOrFail($id);
+        // Disbursed → delete করা যাবে না
+        // if ($payroll->status === 'disbursed') {
+        //     return back()->with('error', 'Disbursed payroll cannot be deleted.');
+        // }
+
+        // // কোনো employee paid হলেও delete করা যাবে না
+        // $hasPaid = $payroll->payrollDetails()
+        //     ->where('payment_status', 'paid')
+        //     ->exists();
+
+        // if ($hasPaid) {
+        //     return back()->with('error', 'Cannot delete. Some employees are already paid.');
+        // }
+
+        DB::transaction(function () use ($payroll) {
+            // PF ledger entries delete করুন আগে
+            $detailIds = $payroll->payrollDetails()->pluck('id');
+            ProvidentFund::whereIn('payroll_detail_id', $detailIds)->delete();
+
+            // payroll_details CASCADE delete হবে automatically
+            $payroll->delete();
+        });
+
+        return redirect()->route('payroll.index')
+            ->with('success', 'Payroll deleted successfully.');
     }
 }

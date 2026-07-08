@@ -1,7 +1,8 @@
-<script setup lang="ts"> 
+<script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue'
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { type BreadcrumbItem } from '@/types';
+import Swal from 'sweetalert2'
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -39,6 +40,38 @@ function formatDate(date) {
     if (!date) return '—'
     return new Date(date).toLocaleDateString('en-BD', {
         day: '2-digit', month: 'short', year: 'numeric'
+    })
+}
+
+function confirmDelete(id: any, monthLabel: string) {
+    Swal.fire({
+        title: 'Are you sure?',
+        text: `${monthLabel} payroll will be permanently deleted!`,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#e3342f',
+        cancelButtonColor: '#6b7280',
+        confirmButtonText: 'Yes, Delete!',
+        cancelButtonText: 'Cancel',
+    }).then((result) => {
+        if (result.isConfirmed) {
+            router.delete(route('payroll.destroy', id), {
+                onSuccess: () => {
+                    Swal.fire(
+                        'Deleted!',
+                        `${monthLabel} payroll has been deleted.`,
+                        'success'
+                    )
+                },
+                onError: (errors) => {
+                    Swal.fire(
+                        'Error!',
+                        Object.values(errors)[0] as string,
+                        'error'
+                    )
+                },
+            })
+        }
     })
 }
 </script>
@@ -146,10 +179,35 @@ function formatDate(date) {
                         <span class="text-xs text-gray-400">
                             Created: {{ formatDate(payroll.created_at) }}
                         </span>
+
+                        <!-- ✅ View + Delete actions -->
+                        <div class="flex items-center gap-3">
+                            <Link
+                                :href="route('payroll.show', payroll.id)"
+                                class="text-xs text-blue-700 font-medium group-hover:underline"
+                            >
+                                View Details →
+                            </Link>
+
+                            <!-- Disbursed হলে delete button দেখাবে না -->
+                              <!-- v-if="payroll.status !== 'disbursed'" -->
+                            <button
+
+                                @click.prevent="confirmDelete(payroll.id, `${monthName(payroll.month)} ${payroll.year}`)"
+                                class="text-xs text-red-500 font-medium hover:underline"
+                            >
+                                Delete
+                            </button>
+                        </div>
+                    </div>
+                    <!-- <div class="px-5 py-3 bg-gray-50 border-t flex items-center justify-between">
+                        <span class="text-xs text-gray-400">
+                            Created: {{ formatDate(payroll.created_at) }}
+                        </span>
                         <span class="text-xs text-blue-700 font-medium group-hover:underline">
                             View Details →
                         </span>
-                    </div>
+                    </div> -->
                 </Link>
             </div>
 

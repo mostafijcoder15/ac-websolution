@@ -51,7 +51,7 @@ class InvoiceController extends Controller
             $query->where('status', $request->status);
         }
 
-        $invoices = $query->latest()
+        $invoices = $query->orderByDesc('invoice_date')
             ->paginate(10)
             ->through(function ($invoice) {
 
@@ -95,7 +95,7 @@ class InvoiceController extends Controller
         }
 
         return $prefix . str_pad($serial, 6, '0', STR_PAD_LEFT);
-    } 
+    }
 
     /**
      * Show the form for creating a new resource.

@@ -31,8 +31,8 @@ class ClientRegistrationController extends Controller
             $query->where('client_type', $request->client_type);
         }
 
-        $clientList = $query->where('status', 1)->latest()
-            ->paginate(10)
+        $clientList = $query->where('status', 1)->orderBy('name','asc')
+            ->paginate(20)
             ->through(function ($client) {
                 return [
                     'id' => $client->id,
@@ -123,7 +123,7 @@ class ClientRegistrationController extends Controller
             ->with('success', 'Client updated successfully!');
     }
 
-     
+
 
     /**
      * Remove the specified resource from storage.
