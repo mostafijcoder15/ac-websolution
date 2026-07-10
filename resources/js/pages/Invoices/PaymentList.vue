@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
 
 const showBankColumn = computed(() => {
   return props.payments.data.some(payment =>
-    ['Card', 'Bank Deposit', 'Cheque', 'Mobile Banking']
+    ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque', 'Mobile Banking']
       .includes(payment.payment_method)
   )
 })

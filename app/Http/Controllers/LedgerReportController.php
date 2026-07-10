@@ -85,7 +85,13 @@ class LedgerReportController extends Controller
             });
         }
 
-        $transactions = $transactionsQuery->get();
+        // $transactions = $transactionsQuery->get();
+
+        $transactions = $transactionsQuery->get()
+            ->sortBy(function ($item) {
+                return $item->journal->transaction_date . '-' . str_pad($item->journal->id, 10, '0', STR_PAD_LEFT);
+            })
+            ->values();
 
         // ===============================
         // 🔹 Calculate Running Balance (Fixed with account type logic)
@@ -115,6 +121,8 @@ class LedgerReportController extends Controller
             $totalDebit += $item->debit;
             $totalCredit += $item->credit;
 
+            $txDate = Carbon::parse($item->journal->transaction_date);
+
             $ledger[] = [
                 'date' => $item->journal->transaction_date,
                 'voucher_no' => $item->journal->voucher_no,
@@ -124,6 +132,8 @@ class LedgerReportController extends Controller
                 'credit' => $item->credit,
                 'balance' => $runningBalance,
                 'remarks' => $item->remarks,
+                'month_key' => $txDate->format('Y-m'),      // e.g. 2026-03
+                'month_label' => $txDate->format('F Y'),
             ];
         }
 

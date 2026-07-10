@@ -400,6 +400,7 @@ const showBankColumn = computed(() => {
                                         'bg-purple-50 text-purple-700 border-purple-200': pay.payment_method === 'Cash',
                                         'bg-indigo-50 text-indigo-700 border-indigo-200': pay.payment_method === 'Cheque',
                                         'bg-emerald-50 text-emerald-700 border-emerald-200': pay.payment_method === 'Bank Deposit',
+                                        'border-cyan-200 bg-cyan-50 text-cyan-700': pay.payment_method === 'Bank Transfer',
                                         'bg-blue-50 text-blue-700 border-blue-200': pay.payment_method === 'Card',
                                         'bg-pink-50 text-pink-700 border-pink-200': pay.payment_method === 'Mobile Banking',
                                         'bg-gray-50 text-gray-700 border-gray-300': pay.payment_method === 'Other'

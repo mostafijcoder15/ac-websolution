@@ -25,22 +25,7 @@ const props = defineProps<{
     vouchers: Array<any>;
 }>();
 
-// const filters = reactive({
-//   name: props.filters?.name || "",
 
-// });
-
-
-
-// function search() {
-//   router.get(client(), filters, { preserveState: true, replace: true });
-// }
-
-// reset all filters and dropdowns
-// function resetFilters() {
-//     filters.name = '';
-//     router.get(client(), {}, { preserveState: true, replace: true });
-// }
 
 function confirmDelete(id:any) {
   Swal.fire({
@@ -175,6 +160,7 @@ function confirmDelete(id:any) {
                                         'border-purple-200 bg-purple-50 text-purple-700': voucher.payment_type === 'Cash',
                                         'border-indigo-200 bg-indigo-50 text-indigo-700': voucher.payment_type === 'Cheque',
                                         'border-emerald-200 bg-emerald-50 text-emerald-700': voucher.payment_type === 'Bank Deposit',
+                                        'border-cyan-200 bg-cyan-50 text-cyan-700': voucher.payment_type === 'Bank Transfer',
                                         'border-blue-200 bg-blue-50 text-blue-700': voucher.payment_type === 'Card',
                                         'bg-pink-50 text-pink-700 border-pink-200': voucher.payment_type === 'Mobile Banking',
                                         'bg-gray-50 text-gray-700 border-gray-300': voucher.payment_type === 'Other'

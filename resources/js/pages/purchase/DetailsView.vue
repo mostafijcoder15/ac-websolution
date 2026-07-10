@@ -151,6 +151,7 @@ const formatCurrency = (value: number) => {
                                     'bg-purple-50 text-purple-700 border-purple-200': voucher.payment_type === 'Cash',
                                     'bg-indigo-50 text-indigo-700 border-indigo-200': voucher.payment_type === 'Cheque',
                                     'bg-emerald-50 text-emerald-700 border-emerald-200': voucher.payment_type === 'Bank Deposit',
+                                    'border-cyan-200 bg-cyan-50 text-cyan-700': voucher.payment_type === 'Bank Transfer',
                                     'bg-blue-50 text-blue-700 border-blue-200': voucher.payment_type === 'Card',
                                     'bg-pink-50 text-pink-700 border-pink-200': voucher.payment_type === 'Mobile Banking',
                                     'bg-gray-50 text-gray-700 border-gray-300': voucher.payment_type === 'Other'

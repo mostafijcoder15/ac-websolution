@@ -18,41 +18,7 @@ const breadcrumbs: BreadcrumbItem[] = [
     },
 ];
 
-// const props = defineProps({
-//     accounts: {
-//         type: Array,
-//         default: () => []
-//     },
-//     account: {
-//         type: Object,
-//         default: null
-//     },
-//     ledger: {
-//         type: Array,
-//         default: () => []
-//     },
-//     opening_balance: {
-//         type: Number,
-//         default: 0
-//     },
-//     closing_balance: {
-//         type: Number,
-//         default: 0
-//     },
-//     summary: {
-//         type: Object,
-//         default: () => ({
-//             total_debit: 0,
-//             total_credit: 0,
-//             total_transactions: 0,
-//             net_change: 0
-//         })
-//     },
-//     filters: {
-//         type: Object,
-//         default: () => ({})
-//     }
-// });
+
 
 interface Account {
     id: number
@@ -309,6 +275,25 @@ const transactionTypeLabel = (type) => {
     return labels[type] || type
 }
 
+// Group ledger rows by month (e.g. "March 2026", "June 2026")
+const groupedLedger = computed(() => {
+    const groups: Record<string, { key: string; label: string; rows: LedgerTransaction[] }> = {}
+
+    props.ledger.forEach((transaction) => {
+        const key = dayjs(transaction.date).format('YYYY-MM')      // sort key
+        const label = dayjs(transaction.date).format('MMMM YYYY')   // "March 2026"
+
+        if (!groups[key]) {
+            groups[key] = { key, label, rows: [] }
+        }
+        groups[key].rows.push(transaction)
+    })
+
+    // Chronological order — pass { desc: true } style if you want newest month first
+    // return Object.values(groups).sort((a, b) => a.key.localeCompare(b.key))
+    return Object.values(groups).sort((a, b) => b.key.localeCompare(a.key))
+})
+
 </script>
 
 <template>
@@ -427,7 +412,7 @@ const transactionTypeLabel = (type) => {
                         </tr>
 
                         <!-- Transactions -->
-                        <tr v-for="transaction in ledger" :key="transaction.voucher_no + transaction.date">
+                        <!-- <tr v-for="transaction in ledger" :key="transaction.voucher_no + transaction.date">
                             <td class="px-4 py-3 border text-gray-900">{{ dayjs(transaction.date).format('DD MMM YYYY') }}</td>
                             <td class="px-4 py-3 border text-gray-900">{{ transaction.voucher_no }}</td>
                             <td class="px-4 py-3 border text-gray-900">
@@ -439,7 +424,31 @@ const transactionTypeLabel = (type) => {
                             <td class="px-4 py-3 border text-gray-900 text-end">{{ transaction.debit > 0 ? transaction.debit : '-' }}</td>
                             <td class="px-4 py-3 border text-gray-900 text-end">{{ transaction.credit > 0 ? transaction.credit : '-' }}</td>
                             <td class="px-4 py-3 border text-gray-900 text-end" :class="getBalanceClass(transaction.balance)">{{ formatAccountType(transaction.balance, account.account_type) }}</td>
-                        </tr>
+                        </tr> -->
+
+                        <!-- Transactions grouped by month -->
+                        <template v-for="group in groupedLedger" :key="group.key">
+                            <!-- Month header -->
+                            <tr class="bg-indigo-50">
+                                <td colspan="7" class="px-4 py-2 border font-bold text-indigo-900">
+                                    {{ group.label }}
+                                </td>
+                            </tr>
+
+                            <tr v-for="transaction in group.rows" :key="transaction.voucher_no + transaction.date">
+                                <td class="px-4 py-3 border text-gray-900">{{ dayjs(transaction.date).format('DD MMM YYYY') }}</td>
+                                <td class="px-4 py-3 border text-gray-900">{{ transaction.voucher_no }}</td>
+                                <td class="px-4 py-3 border text-gray-900">
+                                    <span :class="getTypeClass(transaction.type)" class="px-2 py-1 rounded text-xs font-medium">
+                                    {{ transactionTypeLabel(transaction.type) }}
+                                    </span>
+                                </td>
+                                <td class="px-4 py-3 border text-gray-900">{{ transaction.description || '-' }}</td>
+                                <td class="px-4 py-3 border text-gray-900 text-end">{{ transaction.debit > 0 ? transaction.debit : '-' }}</td>
+                                <td class="px-4 py-3 border text-gray-900 text-end">{{ transaction.credit > 0 ? transaction.credit : '-' }}</td>
+                                <td class="px-4 py-3 border text-gray-900 text-end" :class="getBalanceClass(transaction.balance)">{{ formatAccountType(transaction.balance, account.account_type) }}</td>
+                            </tr>
+                        </template>
 
                         <!-- Closing -->
                         <tr>

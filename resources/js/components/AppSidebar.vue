@@ -9,7 +9,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import {
-    dashboard,
+    dashboard,logout
 } from '@/routes';
 import { type NavItem } from '@/types';
 import { Link } from '@inertiajs/vue3';
@@ -215,7 +215,7 @@ const mainNavItems: NavItem[] = [
     },
     {
         title: 'Log out',
-        href: '/logout',
+        href: logout(),
         icon: LogoutIcon,
     },
 ];
