@@ -51,8 +51,7 @@ function submit() {
     if (props.isEdit) {
         form.put(route('hr.salary-grade.update', props.salaryGrade.id), {
             onSuccess: () => {
-                emit('success')
-                form.reset()
+                emit('success') 
             },
             onError: (errors) => {
                 console.log(errors)
@@ -86,7 +85,6 @@ function closeModal() {
             v-model="form.name"
             type="text"
             placeholder="e.g. Grade A"
-            required
             class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
             :class="[
                 'w-full rounded-lg border px-3 py-2',
@@ -105,7 +103,6 @@ function closeModal() {
             v-model="form.code"
             type="text"
             placeholder="e.g. GRD-A"
-            required
             class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
             :class="[
                 'w-full rounded-lg border px-3 py-2',
@@ -127,7 +124,6 @@ function closeModal() {
                 step="0.01"
                 min="0"
                 placeholder="e.g. 10000.00"
-                required
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
                 :class="[
                     'w-full rounded-lg border px-3 py-2',
@@ -147,7 +143,6 @@ function closeModal() {
                 step="0.01"
                 min="0"
                 placeholder="e.g. 30000.00"
-                required
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
                 :class="[
                     'w-full rounded-lg border px-3 py-2',
@@ -170,7 +165,6 @@ function closeModal() {
             min="0"
             max="100"
             placeholder="e.g. 50.00"
-            required
             class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
             :class="[
                 'w-full rounded-lg border px-3 py-2',

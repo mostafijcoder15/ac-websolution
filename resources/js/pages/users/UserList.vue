@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
-import { users } from '@/routes';
+import { users as usersRoute } from '@/routes';
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
 import { Head, Link, router, usePage} from '@inertiajs/vue3';
-import { Edit, Trash2, Eye } from 'lucide-vue-next'
+import { Edit, Trash2 } from 'lucide-vue-next'
 import dayjs from "dayjs";
 import storage from '@/routes/storage';
 
@@ -16,7 +16,7 @@ const auth_user = page.props.auth.user
 const breadcrumbs: BreadcrumbItem[] = [
     {
         title: 'Admin User List',
-        href: users().url,
+        href: usersRoute().url,
     },
 ];
 
@@ -67,7 +67,7 @@ const confirmToggle = (user, event) => {
                 preserveScroll: true,
                 onSuccess: () => {
                     // Update status only after confirmation
-                    use.status = newStatus
+                    user.status = newStatus
                     Swal.fire('Updated!', 'User status has been updated.', 'success')
                 }
             })
@@ -90,7 +90,7 @@ const confirmToggle = (user, event) => {
                         <tr>
                         <th class="px-4 py-2 border">
                             Sl
-                        </th> 
+                        </th>
                         <th class="px-4 py-2 border">User</th>
                         <th class="px-4 py-2 border">Email</th>
                         <th class="px-4 py-2 border">User Type</th>

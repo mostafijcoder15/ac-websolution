@@ -205,19 +205,13 @@ function handleSuccess() {
                     <Link
                         v-if="link.url"
                         :href="link.url"
-                        class="px-3 py-1 rounded border text-black"
-                        :class="{
-                            'bg-green-600 text-white': link.active,
-                            'hover:bg-gray-100': !link.active
-                        }"
-                        v-html="link.label"
+                        class="px-3 py-1 rounded border"
+                        :class="{ 'bg-green-600 text-white': link.active }"
                         preserve-state
-                    />
-                    <span
-                        v-else
-                        class="px-3 py-1 text-gray-400"
-                        v-html="link.label"
-                    />
+                    >
+                        <span v-html="link.label" />
+                    </Link>
+                    <span v-else class="px-3 py-1 text-gray-400" v-html="link.label" />
                 </template>
             </div>
 

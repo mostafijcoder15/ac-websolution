@@ -215,7 +215,7 @@ const mainNavItems: NavItem[] = [
     },
     {
         title: 'Log out',
-        href: route('logout'),
+        href: '/logout',
         icon: LogoutIcon,
     },
 ];

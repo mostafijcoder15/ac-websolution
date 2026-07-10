@@ -44,15 +44,10 @@ watch(
 function submit() {
     if (props.isEdit) {
         form.put(route('pf-policies.update', props.pfPolicy.id), {
-            onSuccess: () => {
-                emit('success')
-                form.reset()
-            },
-            onError: (errors) => {
-                console.log(errors)
-            }
+            onSuccess: () => emit('success'),
+            onError: (errors) => console.log(errors),
         })
-    } else {
+    }else {
         form.post(route('pf-policies.store'), {
             onSuccess: () => {
                 emit('success')
@@ -80,7 +75,6 @@ function closeModal() {
                 v-model="form.label"
                 type="text"
                 placeholder="e.g. General Staff"
-                required
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
                 :class="[
                     'w-full rounded-lg border px-3 py-2',
@@ -99,7 +93,6 @@ function closeModal() {
                 v-model="form.min_salary"
                 type="text"
                 placeholder="0"
-                required
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
                 :class="[
                     'w-full rounded-lg border px-3 py-2',
@@ -119,7 +112,6 @@ function closeModal() {
                 step="0.01"
                 min="0"
                 placeholder="e.g. 10000.00"
-                required
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
                 :class="[
                     'w-full rounded-lg border px-3 py-2',
@@ -138,7 +130,6 @@ function closeModal() {
                 v-model="form.employee_contribution"
                 type="number"
                 placeholder="500"
-                required
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
                 :class="[
                     'w-full rounded-lg border px-3 py-2',
@@ -156,7 +147,6 @@ function closeModal() {
                 v-model="form.employer_contribution"
                 type="number"
                 placeholder="500"
-                required
                 class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
                 :class="[
                     'w-full rounded-lg border px-3 py-2',

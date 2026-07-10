@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import {  Head, useForm, Link } from '@inertiajs/vue3';
 import { LoaderCircle } from 'lucide-vue-next';
 import { type BreadcrumbItem } from '@/types';
-import {  ref, computed, onMounted} from 'vue';
+import {  ref, computed, onMounted, onUnmounted} from 'vue';
 import flatpickr from 'flatpickr';
 
 
@@ -35,12 +35,6 @@ const joinDateRef     = ref(null)
 const confirmDateRef  = ref(null)
 const resignDateRef   = ref(null)
 const terminationDateRef = ref(null)
-
-let fpDob         = null
-let fpJoin        = null
-let fpConfirm     = null
-let fpResign      = null
-let fpTermination = null
 
 const steps = ['Personal Info', 'Job Info', 'Salary', 'Bank Info', 'Emergency']
 
@@ -151,6 +145,12 @@ function toInputDate(date) {
     return date.split('T')[0]
 }
 
+let fpDob         = null
+let fpJoin        = null
+let fpConfirm     = null
+let fpResign      = null
+let fpTermination = null
+
 // Flatpickr config
 const fpConfig = (field, defaultDate = '') => ({
     dateFormat: "Y-m-d",      // value stored in form
@@ -163,6 +163,7 @@ const fpConfig = (field, defaultDate = '') => ({
         form[field] = dateStr
     }
 })
+
 
 onMounted(() => {
 
@@ -193,23 +194,20 @@ onMounted(() => {
 
 })
 
+onUnmounted(() => {
+    fpDob?.destroy()
+    fpJoin?.destroy()
+    fpConfirm?.destroy()
+    fpResign?.destroy()
+    fpTermination?.destroy()
+})
 
-let shownOnce = false
+
 const submit = () => {
-
     form.put(route('hr.employee.update', props.employee.id), {
         preserveScroll: true,
-
-        onError: () => {
-            if (!shownOnce) {
-                toast.error('Please fix the highlighted errors')
-                shownOnce = true
-            }
-        },
-        onSuccess: () => {
-            toast.success('Employee updated successfully')
-            router.get(route('hr.employee.index'))
-        },
+        onError: () => toast.error('Please fix the highlighted errors'),
+        onSuccess: () => toast.success('Employee updated successfully'),
     })
 }
 

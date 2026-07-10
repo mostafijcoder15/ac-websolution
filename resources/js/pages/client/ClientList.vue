@@ -5,13 +5,13 @@ import { client } from '@/routes';
 // import axios from 'axios';
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
-import { Head, Link, router, usePage, useForm} from '@inertiajs/vue3';
+import { Head, Link, router, useForm} from '@inertiajs/vue3';
 import { Edit, Trash2, Eye } from 'lucide-vue-next'
 import type { Paginator } from '@/types/pagination';
 
 
-const page = usePage();
-const auth_user = page.props.auth.user
+// const page = usePage();
+// const auth_user = page.props.auth.user
 
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -269,13 +269,14 @@ function confirmDelete(id:any) {
             <div v-if="props.clientList.total > props.clientList.per_page" class="mt-4 flex justify-center space-x-1">
                 <template v-for="link in props.clientList.links" :key="link.label">
                     <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    class="px-3 py-1 rounded border"
-                    :class="{'bg-green-600 text-white': link.active}"
-                    v-html="link.label"
-                    preserve-state
-                    />
+                        v-if="link.url"
+                        :href="link.url"
+                        class="px-3 py-1 rounded border"
+                        :class="{ 'bg-green-600 text-white': link.active }"
+                        preserve-state
+                    >
+                        <span v-html="link.label" />
+                    </Link>
                     <span v-else class="px-3 py-1 text-gray-400" v-html="link.label" />
                 </template>
             </div>

@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { Head, useForm, Link, router } from '@inertiajs/vue3'
 import { LoaderCircle } from 'lucide-vue-next'
 import { computed } from 'vue'
-import { sales } from '@/routes'
+import { sales as salesRoute } from '@/routes'
 import { toast } from 'vue3-toastify'
 import { type BreadcrumbItem } from '@/types';
 import Treeselect from '@zanmato/vue3-treeselect'
@@ -21,7 +21,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 const breadcrumbs: BreadcrumbItem[] = [
     {
         title: 'Edit Sales Items',
-        href: sales().url,
+        href: salesRoute().url,
     },
 ];
 

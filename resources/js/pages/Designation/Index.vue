@@ -2,7 +2,7 @@
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
-import { Head, Link, router, usePage} from '@inertiajs/vue3';
+import { Head, Link, router} from '@inertiajs/vue3';
 import { Edit, Trash2 } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { ref } from 'vue';
@@ -10,8 +10,8 @@ import { toast } from 'vue3-toastify'
 import CreateEditForm from '@/pages/Designation/Partials/CreateEditForm.vue'
 
 
-const page = usePage()
-const auth_user = page.props.auth.user
+// const page = usePage()
+// const auth_user = page.props.auth.user
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -201,13 +201,14 @@ function handleSuccess() {
             <div v-if="props.designations.total > props.designations.per_page" class="mt-4 flex justify-center space-x-1">
                 <template v-for="link in props.designations.links" :key="link.label">
                     <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    class="px-3 py-1 rounded border"
-                    :class="{'bg-green-600 text-white': link.active}"
-                    v-html="link.label"
-                    preserve-state
-                    />
+                        v-if="link.url"
+                        :href="link.url"
+                        class="px-3 py-1 rounded border"
+                        :class="{ 'bg-green-600 text-white': link.active }"
+                        preserve-state
+                    >
+                        <span v-html="link.label" />
+                    </Link>
                     <span v-else class="px-3 py-1 text-gray-400" v-html="link.label" />
                 </template>
             </div>

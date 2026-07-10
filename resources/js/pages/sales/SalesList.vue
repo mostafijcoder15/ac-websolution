@@ -227,14 +227,16 @@ function confirmDelete(id:any) {
             <div v-if="salesData.total > salesData.per_page"
                     class="flex justify-center mt-4 gap-1">
                 <template v-for="link in salesData.links" :key="link.label">
-                    <Link v-if="link.url"
-                            :href="link.url"
-                            class="px-3 py-1 border rounded"
-                            :class="link.active ? 'bg-blue-600 text-white' : ''"
-                            v-html="link.label" />
-                    <span v-else
-                            class="px-3 py-1 text-gray-400"
-                            v-html="link.label" />
+                    <Link
+                        v-if="link.url"
+                        :href="link.url"
+                        class="px-3 py-1 rounded border"
+                        :class="{ 'bg-green-600 text-white': link.active }"
+                        preserve-state
+                    >
+                        <span v-html="link.label" />
+                    </Link>
+                    <span v-else class="px-3 py-1 text-gray-400" v-html="link.label" />
                 </template>
             </div>
         </div>

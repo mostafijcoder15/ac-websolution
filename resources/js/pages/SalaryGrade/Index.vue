@@ -2,7 +2,7 @@
 import AppLayout from '@/layouts/AppLayout.vue';
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
-import { Head, Link, router, usePage} from '@inertiajs/vue3';
+import { Head, Link, router} from '@inertiajs/vue3';
 import { Edit, Trash2 } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { ref } from 'vue';
@@ -10,8 +10,8 @@ import { toast } from 'vue3-toastify'
 import CreateEditForm from '@/pages/SalaryGrade/Partials/CreateEditForm.vue'
 
 
-const page = usePage()
-const auth_user = page.props.auth.user
+// const page = usePage()
+// const auth_user = page.props.auth.user
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -247,15 +247,11 @@ function handleSuccess() {
                         :href="link.url"
                         class="px-3 py-1 rounded border"
                         :class="{ 'bg-green-600 text-white': link.active }"
-                        v-html="link.label"
                         preserve-state
-                    />
-
-                    <span
-                        v-else
-                        class="px-3 py-1 text-gray-400"
-                        v-html="link.label"
-                    />
+                    >
+                        <span v-html="link.label" />
+                    </Link>
+                    <span v-else class="px-3 py-1 text-gray-400" v-html="link.label" />
                 </template>
             </div>
         </div>

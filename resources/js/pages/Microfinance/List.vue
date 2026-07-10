@@ -191,13 +191,14 @@ function handleSuccess() {
             <div v-if="props.microfinances.total > props.microfinances.per_page" class="mt-4 flex justify-center space-x-1">
                 <template v-for="link in props.microfinances.links" :key="link.label">
                     <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    class="px-3 py-1 rounded border"
-                    :class="{'bg-green-600 text-white': link.active}"
-                    v-html="link.label"
-                    preserve-state
-                    />
+                        v-if="link.url"
+                        :href="link.url"
+                        class="px-3 py-1 rounded border"
+                        :class="{ 'bg-green-600 text-white': link.active }"
+                        preserve-state
+                    >
+                        <span v-html="link.label" />
+                    </Link>
                     <span v-else class="px-3 py-1 text-gray-400" v-html="link.label" />
                 </template>
             </div>
