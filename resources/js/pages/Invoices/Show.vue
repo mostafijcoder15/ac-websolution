@@ -4,7 +4,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { computed } from 'vue'
 import { type BreadcrumbItem } from '@/types';
 import { Head, Link} from '@inertiajs/vue3';
-//import { Edit, Trash2, Eye , BadgeDollarSign} from 'lucide-vue-next'
+import { Edit} from 'lucide-vue-next'
 import dayjs from "dayjs";
 
 const breadcrumbs: BreadcrumbItem[] = [
@@ -95,7 +95,7 @@ const formatVat = (val) => {
 
 const showBankColumn = computed(() => {
   return props.invoice?.payments.some(pay =>
-    ['Card', 'Bank Deposit', 'Cheque', 'Mobile Banking']
+    ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque', 'Mobile Banking']
       .includes(pay.payment_method)
   )
 })
@@ -306,7 +306,7 @@ const showBankColumn = computed(() => {
 
                     <tbody class="divide-y">
                         <tr
-                            v-for="(item, index) in invoice.item_details"
+                            v-for="(item, index) in (invoice.item_details || [])"
                             :key="item.id"
                             class="hover:bg-gray-50"
                         >
@@ -352,7 +352,7 @@ const showBankColumn = computed(() => {
                                 Grand Total
                             </td>
                             <td class="px-4 py-4 text-right font-bold text-lg text-gray-900">
-                                {{ billingCurrency(invoice?.currency) }} {{ Number(invoice.total_amount) }}
+                                {{ billingCurrency(invoice?.currency) }} {{ Number(invoice.total_amount || 0).toFixed(2) }}
                             </td>
                         </tr>
                     </tfoot>
@@ -360,118 +360,126 @@ const showBankColumn = computed(() => {
             </div>
 
             <!-- Payment History (unchanged) -->
-            <div v-if="!props.invoice.payments || props.invoice.payments.length > 0">
-                <div class="mt-2 mb-1">
-                    <h2 class="text-lg font-bold text-gray-800 tracking-wide">
-                        📦 Payment History
-                    </h2>
-                </div>
-                <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-                    <table class="min-w-full border-collapse text-left text-sm">
-                        <thead class="sticky top-0 bg-blue-900 text-gray-100 text-bold">
-                            <tr>
-                                <th class="px-4 py-2 border">Date</th>
-                                <th class="px-4 py-2 border text-left">Amount</th>
-                                <th class="px-4 py-2 border text-center">Method</th>
-                                <th v-if="showBankColumn"  class="px-4 py-2 border">
-                                    Payment Details
-                                </th>
-                                <th class="px-4 py-2 border text-left">Remarks</th>
-                            </tr>
-                        </thead>
 
-                        <tbody>
-                            <tr v-if="!props.invoice.payments || props.invoice.payments.length === 0">
-                                <td colspan="4" class="text-center py-4 text-red-600 font-medium">
-                                    ⚠️ No Payment Yet
-                                </td>
-                            </tr>
-                            <tr v-for="pay in invoice.payments" :key="pay.id" class="hover:bg-gray-50">
-
-                                <td class="px-4 py-2 border text-gray-900">
-
-                                    {{ dayjs(pay.payment_date).format('DD-MM-YYYY') }}
-                                </td>
-                                <td class="px-4 py-2 border text-gray-900 text-right">
-                                {{ pay.amount }}
-                                </td>
-                                <td class="px-4 py-2 border text-gray-900 text-center">
-                                    <span class="inline-flex mt-1 rounded-full border px-3 py-1 text-xs font-medium" :class="{
-                                        'bg-purple-50 text-purple-700 border-purple-200': pay.payment_method === 'Cash',
-                                        'bg-indigo-50 text-indigo-700 border-indigo-200': pay.payment_method === 'Cheque',
-                                        'bg-emerald-50 text-emerald-700 border-emerald-200': pay.payment_method === 'Bank Deposit',
-                                        'border-cyan-200 bg-cyan-50 text-cyan-700': pay.payment_method === 'Bank Transfer',
-                                        'bg-blue-50 text-blue-700 border-blue-200': pay.payment_method === 'Card',
-                                        'bg-pink-50 text-pink-700 border-pink-200': pay.payment_method === 'Mobile Banking',
-                                        'bg-gray-50 text-gray-700 border-gray-300': pay.payment_method === 'Other'
-                                    }">
-                                        {{ pay.payment_method }}
-                                    </span>
-                                </td>
-
-                                <td
-                                    v-if="showBankColumn"
-                                    class="px-4 py-2 border"
-                                >
-
-                                    <!-- Bank -->
-                                    <template v-if="['Card','Bank Deposit','Cheque'].includes(pay.payment_method)">
-                                        <div class="space-y-1">
-
-                                            <div>
-                                                <!-- <span class="text-xs text-red-500">Bank:</span> -->
-                                                <span class="text-xs text-gray-500">
-                                                    {{ pay.bank?.bank_name ?? '-' }}
-                                                </span>
-                                            </div>
-
-                                            <div>
-                                                <!-- <span class="text-xs text-red-500">Branch:</span> -->
-                                                <span class="text-xs text-gray-500">
-                                                    {{ pay.branch?.name ?? '-' }}
-                                                </span>
-                                            </div>
-
-                                            <div>
-                                                <!-- <span class="text-xs text-red-500">Account:</span> -->
-                                                <span class="text-xs text-gray-500">
-                                                    {{ pay.account_no ?? '-' }}
-                                                </span>
-                                            </div>
-
-                                        </div>
-                                    </template>
-
-                                    <!-- Mobile -->
-                                    <template v-if="pay.payment_method === 'Mobile Banking'">
-
-                                        <div class="space-y-1">
-
-                                            <div>
-                                                <!-- <span class="text-xs text-red-500">Mobile Bank: </span> -->
-                                                <span class="text-xs text-gray-500">
-                                                    {{ pay.mobile_bank?.bank_name ?? '-' }}
-                                                </span>
-                                            </div>
-
-                                            <div>
-                                                <!-- <span class="text-xs ttext-red-500">Account:</span> -->
-                                                <span class="text-xs text-gray-500">
-                                                    {{ pay.mobile_account?.bank_account_no ?? '-' }}
-                                                </span>
-                                            </div>
-
-                                        </div>
-
-                                    </template>
-
-                                </td>
-                                <td class="px-4 py-2 border text-gray-900">{{ pay.notes }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="mt-2 mb-1">
+                <h2 class="text-lg font-bold text-gray-800 tracking-wide">
+                    📦 Payment History
+                </h2>
             </div>
+            <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+                <table class="min-w-full border-collapse text-left text-sm">
+                    <thead class="sticky top-0 bg-blue-900 text-gray-100 font-bold">
+                        <tr>
+                            <th class="px-4 py-2 border">Date</th>
+                            <th class="px-4 py-2 border text-left">Amount</th>
+                            <th class="px-4 py-2 border text-center">Method</th>
+                            <th v-if="showBankColumn"  class="px-4 py-2 border">
+                                Payment Details
+                            </th>
+                            <th class="px-4 py-2 border text-left">Remarks</th>
+                            <th class="px-4 py-2 border text-center">Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        <tr v-if="!invoice.payments || invoice.payments.length === 0">
+                            <td :colspan="showBankColumn ? 6 : 5" class="text-center py-4 text-red-600 font-medium">
+                                ⚠️ No Payment Yet
+                            </td>
+                        </tr>
+                        <tr v-for="pay in invoice.payments" :key="pay.id" class="hover:bg-gray-50">
+
+                            <td class="px-4 py-2 border text-gray-900">
+
+                                {{ dayjs(pay.payment_date).format('DD-MM-YYYY') }}
+                            </td>
+                            <td class="px-4 py-2 border text-gray-900 text-right">
+                            {{ pay.amount }}
+                            </td>
+                            <td class="px-4 py-2 border text-gray-900 text-center">
+                                <span class="inline-flex mt-1 rounded-full border px-3 py-1 text-xs font-medium" :class="{
+                                    'bg-purple-50 text-purple-700 border-purple-200': pay.payment_method === 'Cash',
+                                    'bg-indigo-50 text-indigo-700 border-indigo-200': pay.payment_method === 'Cheque',
+                                    'bg-emerald-50 text-emerald-700 border-emerald-200': pay.payment_method === 'Bank Deposit',
+                                    'border-cyan-200 bg-cyan-50 text-cyan-700': pay.payment_method === 'Bank Transfer',
+                                    'bg-blue-50 text-blue-700 border-blue-200': pay.payment_method === 'Card',
+                                    'bg-pink-50 text-pink-700 border-pink-200': pay.payment_method === 'Mobile Banking',
+                                    'bg-gray-50 text-gray-700 border-gray-300': pay.payment_method === 'Other'
+                                }">
+                                    {{ pay.payment_method }}
+                                </span>
+                            </td>
+
+                            <td
+                                v-if="showBankColumn"
+                                class="px-4 py-2 border"
+                            >
+
+                                <!-- Bank -->
+                                <template v-if="['Card','Bank Deposit','Bank Transfer','Cheque'].includes(pay.payment_method)">
+                                    <div class="space-y-1">
+
+                                        <div>
+                                            <!-- <span class="text-xs text-red-500">Bank:</span> -->
+                                            <span class="text-xs text-gray-500">
+                                                {{ pay.bank?.bank_name ?? '-' }}
+                                            </span>
+                                        </div>
+
+                                        <div>
+                                            <!-- <span class="text-xs text-red-500">Branch:</span> -->
+                                            <span class="text-xs text-gray-500">
+                                                {{ pay.branch?.name ?? '-' }}
+                                            </span>
+                                        </div>
+
+                                        <div>
+                                            <!-- <span class="text-xs text-red-500">Account:</span> -->
+                                            <span class="text-xs text-gray-500">
+                                                {{ pay.account_no ?? '-' }}
+                                            </span>
+                                        </div>
+
+                                    </div>
+                                </template>
+
+                                <!-- Mobile -->
+                                <template v-if="pay.payment_method === 'Mobile Banking'">
+
+                                    <div class="space-y-1">
+
+                                        <div>
+                                            <!-- <span class="text-xs text-red-500">Mobile Bank: </span> -->
+                                            <span class="text-xs text-gray-500">
+                                                {{ pay.mobile_bank?.bank_name ?? '-' }}
+                                            </span>
+                                        </div>
+
+                                        <div>
+                                            <!-- <span class="text-xs ttext-red-500">Account:</span> -->
+                                            <span class="text-xs text-gray-500">
+                                                {{ pay.mobile_account?.bank_account_no ?? '-' }}
+                                            </span>
+                                        </div>
+
+                                    </div>
+
+                                </template>
+
+                            </td>
+                            <td class="px-4 py-2 border text-gray-900">{{ pay.notes }}</td>
+                            <td class="px-4 py-2 border text-center">
+                                <Link :href="`/payment/edit/${pay.id}`">
+                                    <button class="text-blue-600 hover:text-green-800 rounded-md border border-blue-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
+                                        <Edit class="w-5 h-5" />
+                                    </button>
+                                </Link>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
         </div>
     </AppLayout>
 </template>

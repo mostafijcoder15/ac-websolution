@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Head, useForm, Link} from '@inertiajs/vue3'
-// import { LoaderCircle } from 'lucide-vue-next'
+import { LoaderCircle } from 'lucide-vue-next'
  import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
  import { create as paymentRoute , invoice as invoiceRoute  } from '@/routes'
  import { toast } from 'vue3-toastify'
@@ -133,14 +133,53 @@ const submit = () => {
 
   form.invoice_id = props.invoice?.id
   form.client_id  = props.invoice?.client_id
-    // Validate payment amount
-  if (parseFloat(form.amount) > dueAmount.value) {
-    toast.error(`Payment amount cannot exceed due amount of ${dueAmount.value}`)
+
+  // [CHANGE] clear old errors before re-validating, so stale highlights don't linger
+  form.clearErrors()
+  let hasClientError = false
+
+  // [CHANGE] Amount required + must be > 0 -> now sets form.errors.amount so the
+  // existing hasError('amount') / red-border logic in the template highlights it
+  if (!form.amount || parseFloat(form.amount) <= 0) {
+    form.setError('amount', 'Please enter a valid payment amount')
+    hasClientError = true
+  }
+
+  // [CHANGE] Payment Date required -> highlights via hasError('payment_date')
+  if (!form.payment_date) {
+    form.setError('payment_date', 'Payment date is required')
+    hasClientError = true
+  }
+
+  // [CHANGE] Payment Method required -> highlights via hasError('payment_method')
+  if (!form.payment_method) {
+    form.setError('payment_method', 'Please select a payment method')
+    hasClientError = true
+  }
+
+  // [CHANGE] Conditional required fields for bank-based payment methods
+  if (showBankFields.value) {
+    if (!form.bank_id) { form.setError('bank_id', 'Bank is required'); hasClientError = true }
+    if (!form.branch_id) { form.setError('branch_id', 'Branch is required'); hasClientError = true }
+  }
+
+  // [CHANGE] Conditional required fields for Mobile Banking
+  if (showMobileBankFields.value) {
+    if (!form.mobile_bank_id) { form.setError('mobile_bank_id', 'Mobile banking is required'); hasClientError = true }
+    if (!form.mobile_account_id) { form.setError('mobile_account_id', 'Mobile account is required'); hasClientError = true }
+  }
+
+  // [CHANGE] stop here if any required field is missing, so fields highlight instead of just a toast
+  if (hasClientError) {
+    toast.error('Please fill in all required fields')
     return
   }
 
-  if (parseFloat(form.amount) <= 0) {
-    toast.error('Please enter a valid payment amount')
+    // Validate payment amount (original check, kept as-is)
+  if (parseFloat(form.amount) > dueAmount.value) {
+    // [CHANGE] also set field error so Amount box highlights, not just the toast
+    form.setError('amount', `Payment amount cannot exceed due amount of ${dueAmount.value}`)
+    toast.error(`Payment amount cannot exceed due amount of ${dueAmount.value}`)
     return
   }
 
@@ -168,6 +207,48 @@ const submit = () => {
     },
   })
 }
+
+/* ---------------- Submit ---------------- */
+// let shownOnce = false
+// const submit = () => {
+
+//   form.invoice_id = props.invoice?.id
+//   form.client_id  = props.invoice?.client_id
+//     // Validate payment amount
+//   if (parseFloat(form.amount) > dueAmount.value) {
+//     toast.error(`Payment amount cannot exceed due amount of ${dueAmount.value}`)
+//     return
+//   }
+
+//   if (parseFloat(form.amount) <= 0) {
+//     toast.error('Please enter a valid payment amount')
+//     return
+//   }
+
+//   if (!isBalanced.value) {
+//     toast.error('Journal entry must be balanced (Debit = Credit)')
+//     return
+//   }
+
+//   form.post('/payment/store', {
+//     preserveScroll: true,
+
+//     onError: () => {
+//       if (!shownOnce) {
+//         toast.error('Please fix the highlighted errors')
+//         shownOnce = true
+//       }
+//     },
+
+//     onSuccess: () => {
+//       toast.success('Payment created successfully')
+//       form.reset()
+//       setTimeout(() => {
+//         //window.location.href = route('invoices.show', props.invoice?.id)
+//       }, 1500)
+//     },
+//   })
+// }
 
 const showBankFields = computed(() => {
   return ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque'].includes(form.payment_method)
@@ -393,9 +474,14 @@ const billingCurrency = (cycle) => {
                             <input v-model="form.amount"
                             type="number"
                             placeholder="Enter amount"
-                            class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
-                                    text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                            :class="[
+                                'w-full rounded-md border bg-white px-3 py-2 text-sm text-gray-900 focus:ring-1',
+                                hasError('amount')
+                                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                    : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500'
+                            ]"
                             />
+                             <p v-if="hasError('amount')" class="text-red-500 text-xs">{{ form.errors.amount }}</p>
                         </div>
                         <div class="grid gap-2">
                             <Label class="text-indigo-900 font-medium">Payment Date<span class="text-red-500">*</span></Label>
@@ -403,9 +489,14 @@ const billingCurrency = (cycle) => {
                             ref="paymentDateInput"
                             type="text"
                             placeholder="Select invoice date"
-                            class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
-                                    text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                            :class="[
+                                'w-full rounded-md border bg-white px-3 py-2 text-sm text-gray-900 focus:ring-1',
+                                hasError('payment_date')
+                                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                    : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500'
+                            ]"
                             />
+                            <p v-if="hasError('payment_date')" class="text-red-500 text-xs">{{ form.errors.payment_date }}</p>
                         </div>
                         <div class="grid gap-2">
                             <Label class="text-indigo-900 font-medium">Payment Method<span class="text-red-500">*</span></Label>
@@ -413,7 +504,7 @@ const billingCurrency = (cycle) => {
                                 @change="onPaymentTypeChange"
                                 :class="[
                                     'bg-color border placeholder-gray-400 text-gray-900 rounded-md shadow-sm py-2 px-3',
-                                    hasError('payment_type')
+                                    hasError('payment_method')
                                         ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
                                         : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500'
                                 ]">
@@ -426,6 +517,7 @@ const billingCurrency = (cycle) => {
                                 <option value="Mobile Banking">Mobile Banking</option>
                                 <option value="Other">Other</option>
                             </select>
+                             <p v-if="hasError('payment_method')" class="text-red-500 text-xs">{{ form.errors.payment_method }}</p>
                         </div>
                     </div>
                     <div v-if="showBankFields" class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -467,7 +559,7 @@ const billingCurrency = (cycle) => {
                             >
                             <option value="">-- Select Branch --</option>
                             <option
-                                v-for="branch in branches.filter(b => b.bank_id === form.bank_id)"
+                                v-for="branch in branches.filter(b => Number(b.bank_id) === Number(form.bank_id))"
                                 :key="branch.id"
                                 :value="branch.id"
                             >
@@ -545,7 +637,7 @@ const billingCurrency = (cycle) => {
                             >
                                 <option value="">-- Select Mobile Account --</option>
                                 <option
-                                    v-for="account in mobileAccount.filter(a => a.bank_id === form.mobile_bank_id)"
+                                     v-for="account in mobileAccount.filter(a => Number(a.bank_id) === Number(form.mobile_bank_id))"
                                     :key="account.id"
                                     :value="account.id"
                                 >
@@ -557,7 +649,7 @@ const billingCurrency = (cycle) => {
                         <!-- Mobile Account Info -->
                         <div class="grid gap-2" v-if="form.mobile_account_id">
                             <input
-                                type="hidden"
+                                type="text"
                                 v-model="form.mobile_account_no"
                                 readonly
                                 class="w-full rounded-md px-3 py-2 bg-gray-100 text-gray-900 border border-indigo-200"

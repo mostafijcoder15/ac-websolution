@@ -4,14 +4,14 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Head, useForm, Link} from '@inertiajs/vue3'
-// import { LoaderCircle } from 'lucide-vue-next'
- import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
- import { create as paymentRoute , index as payListRoute  } from '@/routes'
- import { toast } from 'vue3-toastify'
- import { type BreadcrumbItem } from '@/types'
- import flatpickr from 'flatpickr'
- import Treeselect from '@zanmato/vue3-treeselect'
- import dayjs from "dayjs";
+import { LoaderCircle } from 'lucide-vue-next'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
+import { create as paymentRoute , index as payListRoute  } from '@/routes'
+import { toast } from 'vue3-toastify'
+import { type BreadcrumbItem } from '@/types'
+import flatpickr from 'flatpickr'
+import Treeselect from '@zanmato/vue3-treeselect'
+import dayjs from "dayjs";
 
 /* ---------------- Breadcrumb ---------------- */
 const props = defineProps<{
@@ -31,9 +31,11 @@ const breadcrumbs: BreadcrumbItem[] = [
 
 const form = useForm({
   invoice_id: props.payment?.invoice_id ?? '',
-  client_id: props.payment?.client_id ?? '',
+  client_id: props.payment?.client_id ?? props.invoice?.client_id ?? '',
   amount: props.payment?.amount ?? '',
-  payment_date: props.payment?.payment_date ?? '',
+  payment_date: props.payment?.payment_date
+    ? dayjs(props.payment.payment_date).format('DD-MM-YYYY')
+    : '',
   payment_method: props.payment?.payment_method ?? '',
   //reference_no: props.payment?.reference_no ?? '',
   notes: props.payment?.notes ?? '',
@@ -68,6 +70,10 @@ const totalPaid = computed(() => {
 
 const dueAmount = computed(() => {
   return props.invoice?.due_amount || 0
+})
+
+const maxAllowedAmount = computed(() => {
+  return Number(dueAmount.value) + Number(props.payment?.amount || 0)
 })
 
 const paymentStatus = computed(() => {
@@ -133,27 +139,67 @@ let shownOnce = false
 const submit = () => {
 
     form.invoice_id = props.invoice?.id
-    form.client_id  = props.payment?.client_id
+    form.client_id  = props.payment?.client_id ?? props.invoice?.client_id
+
+    // [CHANGE] clear old errors before re-validating
+    form.clearErrors()
+    let hasClientError = false
 
     const amount = parseFloat(form.amount)
     const due    = parseFloat(dueAmount.value)
     const oldAmount = parseFloat(props.payment?.amount || 0)
+    // [CHANGE] max allowed must add back this payment's own amount, matching backend's
+    // $maxAllowed = $due + $payment->amount
+    const maxAllowed = due + oldAmount
+
+    // [CHANGE] required-field checks, now highlighting the actual fields via form.setError
+    if (!form.amount || amount <= 0) {
+        form.setError('amount', 'Please enter a valid payment amount')
+        hasClientError = true
+    }
+
+    if (!form.payment_date) {
+        form.setError('payment_date', 'Payment date is required')
+        hasClientError = true
+    }
+
+    if (!form.payment_method) {
+        form.setError('payment_method', 'Please select a payment method')
+        hasClientError = true
+    }
+
+    if (showBankFields.value) {
+        if (!form.bank_id) { form.setError('bank_id', 'Bank is required'); hasClientError = true }
+        if (!form.branch_id) { form.setError('branch_id', 'Branch is required'); hasClientError = true }
+    }
+
+    if (showMobileBankFields.value) {
+        if (!form.mobile_bank_id) { form.setError('mobile_bank_id', 'Mobile banking is required'); hasClientError = true }
+        if (!form.mobile_account_id) { form.setError('mobile_account_id', 'Mobile account is required'); hasClientError = true }
+    }
+
+    if (hasClientError) {
+        toast.error('Please fill in all required fields')
+        return
+    }
+
+    // [CHANGE] backend requires jaccounts min:2 (double-entry: debit line + credit line)
+    if (form.jaccounts.length < 2) {
+        toast.error('At least 2 journal account rows are required (debit and credit)')
+        return
+    }
 
     //  Case: Already fully paid
     if (due <= 0 && amount > oldAmount) {
+        form.setError('amount', 'Invoice already fully paid. No additional payment allowed.')
         toast.error('Invoice already fully paid. No additional payment allowed.')
         return
     }
 
-    // Case: Exceed due
-    if (amount > due) {
-        toast.error(`Payment amount cannot exceed due amount of ${due}`)
-        return
-    }
-
-    // Invalid amount
-    if (amount <= 0) {
-        toast.error('Please enter a valid payment amount')
+    // Case: Exceed due -- [CHANGE] compare against maxAllowed, not raw due
+    if (amount > maxAllowed) {
+        form.setError('amount', `Payment amount cannot exceed due amount of ${maxAllowed}`)
+        toast.error(`Payment amount cannot exceed due amount of ${maxAllowed}`)
         return
     }
 
@@ -174,13 +220,66 @@ const submit = () => {
 
         onSuccess: () => {
         toast.success('Payment updated successfully')
-        form.reset()
-        setTimeout(() => {
-            //window.location.href = route('invoices.show', props.invoice?.id)
-        }, 1500)
+        // [CHANGE] removed form.reset() -- on an edit page this would wipe the
+        // just-saved values back to their originally-loaded state, which is confusing
         },
     })
 }
+
+
+/* ---------------- Submit ---------------- */
+// let shownOnce = false
+// const submit = () => {
+
+//     form.invoice_id = props.invoice?.id
+//     form.client_id  = props.payment?.client_id
+
+//     const amount = parseFloat(form.amount)
+//     const due    = parseFloat(dueAmount.value)
+//     const oldAmount = parseFloat(props.payment?.amount || 0)
+
+//     //  Case: Already fully paid
+//     if (due <= 0 && amount > oldAmount) {
+//         toast.error('Invoice already fully paid. No additional payment allowed.')
+//         return
+//     }
+
+//     // Case: Exceed due
+//     if (amount > due) {
+//         toast.error(`Payment amount cannot exceed due amount of ${due}`)
+//         return
+//     }
+
+//     // Invalid amount
+//     if (amount <= 0) {
+//         toast.error('Please enter a valid payment amount')
+//         return
+//     }
+
+//     if (!isBalanced.value) {
+//         toast.error('Journal entry must be balanced (Debit = Credit)')
+//         return
+//     }
+
+//     form.put(`/payment/update/${props.payment.id}`, {
+//         preserveScroll: true,
+
+//         onError: () => {
+//         if (!shownOnce) {
+//             toast.error('Please fix the highlighted errors')
+//             shownOnce = true
+//         }
+//         },
+
+//         onSuccess: () => {
+//         toast.success('Payment updated successfully')
+//         form.reset()
+//         setTimeout(() => {
+//             //window.location.href = route('invoices.show', props.invoice?.id)
+//         }, 1500)
+//         },
+//     })
+// }
 
 const showBankFields = computed(() => {
   return ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque'].includes(form.payment_method)
@@ -188,7 +287,7 @@ const showBankFields = computed(() => {
 
 const setAccountNo = () => {
   const branch = props.branches.find(
-    b => b.id === form.branch_id
+     b => Number(b.id) === Number(form.branch_id)
   )
 
   if (branch) {
@@ -204,7 +303,7 @@ const showMobileBankFields = computed(() => {
 
 const setMobileAccount = () => {
   const account = props.mobileAccount.find(
-    m => m.id === form.mobile_account_id
+    m => Number(m.id) === Number(form.mobile_account_id)
   )
 
   if (account) {
@@ -239,19 +338,35 @@ const paymentDateInput = ref<HTMLInputElement | null>(null)
 let fp: any = null
 
 onMounted(() => {
-  const today = new Date()
-  const formattedToday = today.toLocaleDateString('en-GB').split('/').join('-')
-  form.payment_date = formattedToday
+  // [CHANGE] use the payment's own date (already converted to DD-MM-YYYY above)
+  // as the default, instead of always forcing "today" -- that was overwriting
+  // the loaded payment_date on every page load
+  const defaultDate = form.payment_date || dayjs().format('DD-MM-YYYY')
 
   if (paymentDateInput.value) {
     fp = flatpickr(paymentDateInput.value, {
       dateFormat: 'd-m-Y',
-      defaultDate: formattedToday,
+      defaultDate: defaultDate,
       maxDate: 'today',
       onChange: (_, dateStr) => (form.payment_date = dateStr),
     })
   }
 })
+
+// onMounted(() => {
+//   const today = new Date()
+//   const formattedToday = today.toLocaleDateString('en-GB').split('/').join('-')
+//   form.payment_date = formattedToday
+
+//   if (paymentDateInput.value) {
+//     fp = flatpickr(paymentDateInput.value, {
+//       dateFormat: 'd-m-Y',
+//       defaultDate: formattedToday,
+//       maxDate: 'today',
+//       onChange: (_, dateStr) => (form.payment_date = dateStr),
+//     })
+//   }
+// })
 
 onBeforeUnmount(() => {
   if (fp) fp.destroy()
@@ -398,9 +513,14 @@ const billingCurrency = (cycle) => {
                             <input v-model="form.amount"
                             type="number"
                             placeholder="Enter amount"
-                            class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
-                                    text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                            :class="[
+                                'w-full rounded-md border bg-white px-3 py-2 text-sm text-gray-900 focus:ring-1',
+                                hasError('amount')
+                                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                    : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500'
+                            ]"
                             />
+                            <p v-if="hasError('amount')" class="text-red-500 text-xs">{{ form.errors.amount }}</p>
                         </div>
                         <div class="grid gap-2">
                             <Label class="text-indigo-900 font-medium">Payment Date<span class="text-red-500">*</span></Label>
@@ -408,9 +528,14 @@ const billingCurrency = (cycle) => {
                             ref="paymentDateInput"
                             type="text"
                             placeholder="Select invoice date"
-                            class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
-                                    text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                             :class="[
+                                'w-full rounded-md border bg-white px-3 py-2 text-sm text-gray-900 focus:ring-1',
+                                hasError('payment_date')
+                                    ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                    : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500'
+                            ]"
                             />
+                            <p v-if="hasError('payment_date')" class="text-red-500 text-xs">{{ form.errors.payment_date }}</p>
                         </div>
                         <div class="grid gap-2">
                             <Label class="text-indigo-900 font-medium">Payment Method<span class="text-red-500">*</span></Label>
@@ -418,7 +543,7 @@ const billingCurrency = (cycle) => {
                                 @change="onPaymentTypeChange"
                                 :class="[
                                     'bg-color border placeholder-gray-400 text-gray-900 rounded-md shadow-sm py-2 px-3',
-                                    hasError('payment_type')
+                                    hasError('payment_method')
                                         ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
                                         : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500'
                                 ]">
@@ -431,6 +556,7 @@ const billingCurrency = (cycle) => {
                                 <option value="Mobile Banking">Mobile Banking</option>
                                 <option value="Other">Other</option>
                             </select>
+                              <p v-if="hasError('payment_method')" class="text-red-500 text-xs">{{ form.errors.payment_method }}</p>
                         </div>
                     </div>
                     <div v-if="showBankFields" class="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -562,7 +688,7 @@ const billingCurrency = (cycle) => {
                         <!-- Mobile Account Info -->
                         <div class="grid gap-2" v-if="form.mobile_account_id">
                             <input
-                                type="hidden"
+                                type="text"
                                 v-model="form.mobile_account_no"
                                 readonly
                                 class="w-full rounded-md px-3 py-2 bg-gray-100 text-gray-900 border border-indigo-200"
