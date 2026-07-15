@@ -288,7 +288,7 @@ const categoryType = (type) => {
                         </tr>
                         <!-- Row -->
                         <tr v-for="(loan,index) in props.loanData.data" :key="loan.id" class="hover:bg-gray-50" v-else>
-                            <td class="px-4 py-3 border text-gray-900">{{ index + 1 }}</td>
+                            <td class="px-4 py-3 border text-gray-900">                                {{ ((props.loanData.current_page || 1) - 1) * (props.loanData.per_page || 40) + index + 1 }}</td>
 
                             <!-- Type -->
                             <td class="px-4 py-3 border text-gray-900">
@@ -402,8 +402,11 @@ const categoryType = (type) => {
                     <Link
                         v-if="link.url"
                         :href="link.url"
-                        class="px-3 py-1 rounded border"
-                        :class="{ 'bg-green-600 text-white': link.active }"
+                        class="px-3 py-1 rounded border text-black"
+                        :class="{
+                            'bg-green-600 text-white': link.active,
+                            'hover:bg-gray-100': !link.active
+                        }"
                         preserve-state
                     >
                         <span v-html="link.label" />

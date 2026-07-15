@@ -230,12 +230,15 @@ function confirmDelete(id: any, monthLabel: string) {
                  class="flex justify-center gap-1 mt-6">
                 <template v-for="(link, i) in payrolls.links" :key="i">
                     <Link
+                    <Link
                         v-if="link.url"
                         :href="link.url"
-                        class="px-3 py-1.5 border rounded-lg text-sm"
-                        :class="link.active
-                            ? 'bg-blue-900 text-white border-blue-900'
-                            : 'bg-white text-gray-700 hover:bg-gray-50'"
+                        class="px-3 py-1 rounded border text-black"
+                        :class="{
+                            'bg-green-600 text-white': link.active,
+                            'hover:bg-gray-100': !link.active
+                        }"
+                        preserve-state
                     >
                         <span v-html="link.label" />
                     </Link>

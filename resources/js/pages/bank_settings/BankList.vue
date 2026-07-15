@@ -283,7 +283,7 @@ function handleMobileBankSuccess() {
                         <tbody class="divide-y divide-gray-100">
                             <tr v-for="(mbank,index) in props.mobileBankData" :key="mbank.id" class="hover:bg-gray-50">
                                 <td class="px-4 py-3 border text-gray-900">
-                                    {{ index + 1 }}
+                                {{ ((props.bankData.current_page || 1) - 1) * (props.bankData.per_page || 40) + index + 1 }}
                                 </td>
                                 <td class="px-4 py-3 border">
                                     <div class="font-medium text-gray-900">{{ mbank.bank_name }}</div>

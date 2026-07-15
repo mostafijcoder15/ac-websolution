@@ -276,13 +276,17 @@ function handleMobileAccountSuccess() {
             <div v-if="props.branchData.total > props.branchData.per_page" class="mt-4 flex justify-center space-x-1">
                 <template v-for="link in props.branchData.links" :key="link.label">
                     <Link
-                    v-if="link.url"
-                    :href="link.url"
-                    class="px-3 py-1 rounded border"
-                    :class="{'bg-green-600 text-white': link.active}"
-                    v-html="link.label"
-                    preserve-state
-                    />
+                        v-if="link.url"
+                        :href="link.url"
+                        class="px-3 py-1 rounded border text-black"
+                        :class="{
+                            'bg-green-600 text-white': link.active,
+                            'hover:bg-gray-100': !link.active
+                        }"
+                        preserve-state
+                    >
+                        <span v-html="link.label" />
+                    </Link>
                     <span v-else class="px-3 py-1 text-gray-400" v-html="link.label" />
                 </template>
             </div>
@@ -314,7 +318,7 @@ function handleMobileAccountSuccess() {
                             <!-- Row -->
                             <tr v-for="(mobile,index) in props.mobileData" :key="mobile.id" class="hover:bg-gray-50">
                                 <td class="px-4 py-3 border text-gray-900">
-                                    {{ index + 1 }}
+                                {{ ((props.branchData.current_page || 1) - 1) * (props.branchData.per_page || 40) + index + 1 }}
                                 </td>
                                 <td class="px-4 py-3 border">
                                     <div class="font-medium text-gray-900">{{ mobile.bank?.bank_name }}</div>

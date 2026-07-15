@@ -334,8 +334,11 @@ const formatEmploymentType = (type) => {
                     <Link
                         v-if="link.url"
                         :href="link.url"
-                        class="px-3 py-1 rounded border"
-                        :class="{ 'bg-green-600 text-white': link.active }"
+                        class="px-3 py-1 rounded border text-black"
+                        :class="{
+                            'bg-green-600 text-white': link.active,
+                            'hover:bg-gray-100': !link.active
+                        }"
                         preserve-state
                     >
                         <span v-html="link.label" />

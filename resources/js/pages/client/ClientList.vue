@@ -205,7 +205,7 @@ function confirmDelete(id:any) {
                         <!-- Row -->
                         <tr v-for="(client,index) in props.clientList.data" :key="client.id" class="hover:bg-gray-50" v-else>
                             <td class="px-4 py-3 border text-gray-900">
-                                {{ index + 1 }}
+                                {{ ((props.clientList.current_page || 1) - 1) * (props.clientList.per_page || 40) + index + 1 }}
                             </td>
                             <td class="px-4 py-3 border">
                                 <div class="font-medium text-gray-900">{{ client.name }}</div>
@@ -271,8 +271,11 @@ function confirmDelete(id:any) {
                     <Link
                         v-if="link.url"
                         :href="link.url"
-                        class="px-3 py-1 rounded border"
-                        :class="{ 'bg-green-600 text-white': link.active }"
+                        class="px-3 py-1 rounded border text-black"
+                        :class="{
+                            'bg-green-600 text-white': link.active,
+                            'hover:bg-gray-100': !link.active
+                        }"
                         preserve-state
                     >
                         <span v-html="link.label" />

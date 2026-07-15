@@ -164,7 +164,7 @@ function handleSuccess() {
                             class="hover:bg-gray-50"
                         >
                             <td class="px-4 py-3 border text-gray-900">
-                                {{ (salaryGrades.current_page - 1) * salaryGrades.per_page + index + 1 }}
+                                {{ ((salaryGrades.current_page || 1) - 1) * (salaryGrades.per_page || 40) + index + 1 }}
                             </td>
 
                             <td class="px-4 py-3 border text-gray-900">

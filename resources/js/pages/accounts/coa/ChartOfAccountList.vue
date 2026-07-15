@@ -400,9 +400,10 @@ const accountCategoryColor = (type) => {
                             'bg-green-600 text-white': link.active,
                             'hover:bg-gray-100': !link.active
                         }"
-                        v-html="link.label"
                         preserve-state
-                    />
+                    >
+                        <span v-html="link.label" />
+                    </Link>
                     <span
                         v-else
                         class="px-3 py-1 text-gray-400"

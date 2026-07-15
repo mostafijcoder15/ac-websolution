@@ -260,7 +260,7 @@ const showBankColumn = computed(() => {
                             class="hover:bg-gray-50">
 
                             <td class="px-4 py-2 border text-gray-900">
-                                {{ index + 1 }}
+                                {{ ((payments.current_page || 1) - 1) * (payments.per_page || 40) + index + 1 }}
                             </td>
 
                             <td class="px-4 py-2 border text-gray-900">
@@ -371,8 +371,11 @@ const showBankColumn = computed(() => {
                     <Link
                         v-if="link.url"
                         :href="link.url"
-                        class="px-3 py-1 rounded border"
-                        :class="{ 'bg-green-600 text-white': link.active }"
+                        class="px-3 py-1 rounded border text-black"
+                        :class="{
+                            'bg-green-600 text-white': link.active,
+                            'hover:bg-gray-100': !link.active
+                        }"
                         preserve-state
                     >
                         <span v-html="link.label" />

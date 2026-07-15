@@ -139,7 +139,9 @@ function handleSuccess() {
                         </tr>
                         <!-- Row -->
                         <tr v-for="(item,index) in props.microfinances.data" :key="item.id" class="hover:bg-gray-50" v-else>
-                            <td class="px-4 py-3 border text-gray-900">{{ index + 1 }}</td>
+                            <td class="px-4 py-3 border text-gray-900">
+                                 {{ ((props.microfinances.current_page || 1) - 1) * (props.microfinances.per_page || 40) + index + 1 }}
+                            </td>
 
                             <!-- Name -->
                             <td class="px-4 py-3 border text-gray-700">
@@ -193,8 +195,11 @@ function handleSuccess() {
                     <Link
                         v-if="link.url"
                         :href="link.url"
-                        class="px-3 py-1 rounded border"
-                        :class="{ 'bg-green-600 text-white': link.active }"
+                        class="px-3 py-1 rounded border text-black"
+                        :class="{
+                            'bg-green-600 text-white': link.active,
+                            'hover:bg-gray-100': !link.active
+                        }"
                         preserve-state
                     >
                         <span v-html="link.label" />

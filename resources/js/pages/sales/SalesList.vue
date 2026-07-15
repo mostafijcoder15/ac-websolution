@@ -138,7 +138,7 @@ function confirmDelete(id:any) {
                             class="hover:bg-gray-50">
 
                             <td class="px-4 py-2 border text-gray-900">
-                                {{ index + 1 }}
+                                {{ ((salesData.current_page || 1) - 1) * (salesData.per_page || 40) + index + 1 }}
                             </td>
 
                             <td class="px-4 py-2 border font-medium text-gray-900">
