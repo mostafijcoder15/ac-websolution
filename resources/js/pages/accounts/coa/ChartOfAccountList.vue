@@ -308,13 +308,13 @@ const accountCategoryColor = (type) => {
                             </td>
                         </tr>
 
-                        <tr v-for="(account,index) in props.accounts.data"
+                        <tr v-for="(account, index) in props.accounts.data"
                             :key="account.id"
                             class="hover:bg-gray-50"
                             v-else>
 
                             <td class="px-4 py-3 border text-gray-900">
-                                {{ index + 1 }}
+                                {{ ((props.accounts.current_page || 1) - 1) * (props.accounts.per_page || 40) + index + 1 }}
                             </td>
 
                             <td class="px-4 py-3 border text-gray-900">
