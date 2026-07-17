@@ -15,7 +15,7 @@ class BankController extends Controller
      */
     public function index()
     {
-        $bankData = Bank::where('bank_type','bank')->orderBy('bank_name', 'ASC')->paginate(10);
+        $bankData = Bank::where('bank_type','bank')->orderBy('bank_name', 'ASC')->paginate(40);
         $mobileBankData = Bank::where('bank_type','mobile_banking')->orderBy('bank_name', 'ASC')->get();
         return Inertia::render('bank_settings/BankList', [
             'bankData' => $bankData,

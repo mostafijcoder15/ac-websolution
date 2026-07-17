@@ -19,7 +19,7 @@ class BankBranchController extends Controller
         $branchData = BankBranch::with('bank')
             ->where('branch_type','branch')
             ->orderBy('name', 'ASC')
-            ->paginate(10);
+            ->paginate(40);
 
         $mobileData = BankBranch::with('bank')
             ->where('branch_type','mobile')

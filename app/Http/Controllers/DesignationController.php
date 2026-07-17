@@ -25,7 +25,7 @@ class DesignationController extends Controller
 
         $designations = Designation::with('department')
             ->latest()
-            ->paginate(10)
+            ->paginate(40)
             ->withQueryString();
 
         return Inertia::render('Designation/Index', [

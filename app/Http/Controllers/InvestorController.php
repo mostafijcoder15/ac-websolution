@@ -18,7 +18,7 @@ class InvestorController extends Controller
      */
     public function index(Request $reques)
     {
-        $investors = Investor::latest()->paginate(10);
+        $investors = Investor::latest()->paginate(40);
 
         return Inertia::render('Investor/InvestorList', [
             'investors' => $investors,

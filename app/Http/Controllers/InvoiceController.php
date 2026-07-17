@@ -52,7 +52,7 @@ class InvoiceController extends Controller
         }
 
         $invoices = $query->orderByDesc('invoice_date')
-            ->paginate(10)
+            ->paginate(40)
             ->through(function ($invoice) {
 
                 $paidAmount = $invoice->payments->sum('amount');

@@ -47,7 +47,7 @@ class LoanController extends Controller
             $query->where('investor_id', $request->w_investor_id);
         }
 
-        $loanData = $query->orderBy('id', 'DESC')->paginate(10)->withQueryString();
+        $loanData = $query->orderBy('id', 'DESC')->paginate(40)->withQueryString();
 
         $banks = Bank::select('id','bank_name')
             ->where('bank_type', 'bank')
@@ -150,7 +150,7 @@ class LoanController extends Controller
 
             case 'working_capital':
                 $validated['bank_id'] = null;
-                $validated['nbfi_id'] = null; 
+                $validated['nbfi_id'] = null;
                 $validated['loan_sub_type'] = null;
                 break;
         }

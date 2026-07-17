@@ -16,7 +16,7 @@ class VendorController extends Controller
      */
     public function index()
     {
-        $vendorData = Vendor::with('country')->orderBy('name', 'ASC')->paginate(10);
+        $vendorData = Vendor::with('country')->orderBy('name', 'ASC')->paginate(40);
         $countries = Country::select('id','name')->where('status', 1)->orderBy('name', 'ASC')->get();
         return Inertia::render('vendor/VendorList', [
             'vendorData' => $vendorData,

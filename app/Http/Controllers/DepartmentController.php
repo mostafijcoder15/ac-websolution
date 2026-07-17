@@ -25,7 +25,7 @@ class DepartmentController extends Controller
         $departments = Department::with('parent')
             ->withCount('children')
             ->latest()
-            ->paginate(10)
+            ->paginate(40)
             ->withQueryString();
 
         return Inertia::render('Department/Index', [

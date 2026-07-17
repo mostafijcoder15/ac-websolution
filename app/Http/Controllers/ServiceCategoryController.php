@@ -15,7 +15,7 @@ class ServiceCategoryController extends Controller
      */
      public function index()
     {
-        $serviceCategoryData = ServiceCategory::orderBy('name', 'ASC')->paginate(10);
+        $serviceCategoryData = ServiceCategory::orderBy('name', 'ASC')->paginate(40);
         return Inertia::render('services/ServiceCategoryList', [
             'serviceCategoryData' => $serviceCategoryData,
         ]);

@@ -19,7 +19,7 @@ class SalaryGradeController extends Controller
     public function index()
     {
         $salaryGrades = SalaryGrade::latest()
-            ->paginate(10)
+            ->paginate(40)
             ->withQueryString();
 
         return Inertia::render('SalaryGrade/Index', [

@@ -32,7 +32,7 @@ class ClientRegistrationController extends Controller
         }
 
         $clientList = $query->where('status', 1)->orderBy('name','asc')
-            ->paginate(20)
+            ->paginate(40)
             ->through(function ($client) {
                 return [
                     'id' => $client->id,

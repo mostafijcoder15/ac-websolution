@@ -288,7 +288,9 @@ const categoryType = (type) => {
                         </tr>
                         <!-- Row -->
                         <tr v-for="(loan,index) in props.loanData.data" :key="loan.id" class="hover:bg-gray-50" v-else>
-                            <td class="px-4 py-3 border text-gray-900">                                {{ ((props.loanData.current_page || 1) - 1) * (props.loanData.per_page || 40) + index + 1 }}</td>
+                            <td class="px-4 py-3 border text-gray-900">
+                                 {{ ((props.loanData.current_page || 1) - 1) * (props.loanData.per_page || 40) + index + 1 }}
+                            </td>
 
                             <!-- Type -->
                             <td class="px-4 py-3 border text-gray-900">

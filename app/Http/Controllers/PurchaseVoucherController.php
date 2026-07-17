@@ -37,7 +37,7 @@ class PurchaseVoucherController extends Controller
                 ])
             ->withCount('purchaseDetails')
             ->latest('id')
-            ->paginate(10);
+            ->paginate(40);
 
         return Inertia::render('purchase/PurchaseVoucherList', [
             'vouchers'=> $vouchers

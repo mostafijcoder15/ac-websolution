@@ -52,7 +52,7 @@ class ClientStatementController extends Controller
 
         $clients = $query
             ->orderBy('name')
-            ->paginate(20)
+            ->paginate(40)
             ->withQueryString();
 
         $clients->getCollection()->transform(function ($client) {

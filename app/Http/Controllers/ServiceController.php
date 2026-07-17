@@ -18,7 +18,7 @@ class ServiceController extends Controller
     public function index()
     {
         $categories  = ServiceCategory::where('status',1)->orderBy('name', 'ASC')->get();
-        $serviceData = Service::with('category')->orderBy('name', 'ASC')->paginate(50);
+        $serviceData = Service::with('category')->orderBy('name', 'ASC')->paginate(40);
         return Inertia::render('services/ServiceList', [
             'serviceData'=> $serviceData,
             'categories' => $categories,
@@ -98,7 +98,7 @@ class ServiceController extends Controller
                     'string',
                     'max:255',
                 ],
-                'item_type' => 'required|in:Product,Service', 
+                'item_type' => 'required|in:Product,Service',
                 'service_type' => 'required|in:Local,International,Provider',
                 'billing_cycle' => 'required|in:monthly,yearly,one_time',
             ]);

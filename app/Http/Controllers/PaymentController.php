@@ -82,7 +82,7 @@ class PaymentController extends Controller
         }
 
         $payments = $query->latest()
-            ->paginate(10);
+            ->paginate(40);
 
         return inertia('Invoices/PaymentList', [
             'payments' => $payments,

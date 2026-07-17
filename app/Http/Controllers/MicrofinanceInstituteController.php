@@ -15,7 +15,7 @@ class MicrofinanceInstituteController extends Controller
      */
     public function index(Request $request)
     {
-        $microfinances = MicrofinanceInstitute::latest()->paginate(10);
+        $microfinances = MicrofinanceInstitute::latest()->paginate(40);
 
         return Inertia::render('Microfinance/List', [
             'microfinances' => $microfinances,
