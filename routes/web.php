@@ -324,8 +324,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/create', [PayrollController::class, 'create'])->name('create');
         Route::post('/generate',[PayrollController::class, 'generate'])->name('generate');
         Route::get('/detail/{detail}/payslip',[PayrollController::class, 'payslip'])->name('payslip');
-        Route::get('/payslip/{detail}/pdf', [PayrollController::class, 'downloadPayslip'])
-        ->name('payslip.pdf');
+        Route::get('/details/{detail}/pdf-payslip', [PayrollController::class, 'downloadPayslip'])
+        ->name('payslip_pdf');
         Route::post('/detail/{detail}/pay',[PayrollController::class, 'pay'])->name('pay');
 
         // Dynamic routes

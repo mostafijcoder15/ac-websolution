@@ -24,11 +24,15 @@
     // Per-employee PF override: { employee_id: pf_policy_id }
     const pfOverrides = ref<Record<number, number | null>>({})
 
+    // Per-employee Income Tax override: { employee_id: amount }
+    const incomeTaxOverrides = ref<Record<number, number>>({})
+
     const form = useForm({
         month:        new Date().getMonth() + 1,
         year:         currentYear,
         employee_ids: [],
         pf_overrides: {},
+        income_taxes: {},   // ✅ নতুন ফিল্ড
     })
 
     const months = [
@@ -68,17 +72,29 @@
         return parseFloat(getEffectivePolicy(emp)?.employee_contribution ?? 0) || 0
     }
 
-    // function getPfEmployer(emp): number {
-    //     return parseFloat(getEffectivePolicy(emp)?.employer_contribution ?? 0) || 0
-    // }
-
-    function getNetSalary(emp): number {
-        return (parseFloat(emp.gross) || 0) - getPfEmployee(emp)
-    }
-
     // Override change handler
     function onPfChange(empId: number, policyId: string) {
         pfOverrides.value[empId] = policyId ? Number(policyId) : null
+    }
+
+    // ─── Income Tax Helpers ─────────────────────────────────────────
+
+    // emp.income_tax থাকলে সেটাকে default হিসেবে ধরা হয়, override থাকলে override জিতবে
+    function getIncomeTax(emp): number {
+        const overrideVal = incomeTaxOverrides.value[emp.id]
+        if (overrideVal !== undefined) return parseFloat(overrideVal as any) || 0
+        return parseFloat(emp.income_tax ?? 0) || 0
+    }
+
+    function onTaxChange(empId: number, value: string) {
+        const num = parseFloat(value)
+        incomeTaxOverrides.value[empId] = isNaN(num) ? 0 : num
+    }
+
+    // ─── Net Salary (PF + Income Tax বাদ দিয়ে) ───────────────────────
+
+    function getNetSalary(emp): number {
+        return (parseFloat(emp.gross) || 0) - getPfEmployee(emp) - getIncomeTax(emp)
     }
 
     // ─── Summary ─────────────────────────────────────────────────────
@@ -95,6 +111,10 @@
         selectedEmpObjects.value.reduce((s, e) => s + getPfEmployee(e), 0)
     )
 
+    const totalIncomeTax = computed(() =>
+        selectedEmpObjects.value.reduce((s, e) => s + getIncomeTax(e), 0)
+    )
+
     const totalNetPayable = computed(() =>
         selectedEmpObjects.value.reduce((s, e) => s + getNetSalary(e), 0)
     )
@@ -109,11 +129,7 @@
         return m ? `${m.label} ${form.year}` : ''
     })
 
-    // const isGenerated = computed(() =>
-    //     props.existing_months?.some(m => m.month == form.month && m.year == form.year)
-    // )
-
-    // ✅ নতুন — current month এর full info
+    // Current month এর full info
     const currentMonthStatus = computed(() =>
         props.existing_months?.find(m => m.month == form.month && m.year == form.year) ?? null
     )
@@ -125,36 +141,12 @@
         ['approved', 'disbursed'].includes(currentMonthStatus.value?.status)
     )
 
-
-    // const totalGross = computed(() =>
-    //     props.employees
-    //         .filter(e => selectedEmployees.value.includes(Number(e.id)))
-    //         .reduce((sum, e) => sum + (parseFloat(e.gross) || 0), 0)
-    // )
-
-    // const allSelected = computed(() =>
-    //     filteredEmployees.value.length > 0 &&
-    //     filteredEmployees.value.every(e => selectedEmployees.value.includes(Number(e.id)))
-    // )
-
-    // const selectedMonthLabel = computed(() => {
-    //     const m = months.find(m => m.value == form.month)
-    //     return m ? `${m.label} ${form.year}` : ''
-    // })
-
-    // const isGenerated = computed(() =>
-    //     props.existing_months?.some(m => m.month == form.month && m.year == form.year)
-    // )
-
-
-
     function toggleEmployee(id) {
         const numId = Number(id)
         const idx = selectedEmployees.value.indexOf(numId)
         if (idx === -1) selectedEmployees.value.push(numId)
         else selectedEmployees.value.splice(idx, 1)
     }
-
 
     function selectAll() {
         filteredEmployees.value.forEach(e => {
@@ -176,6 +168,7 @@
     function submit() {
         form.employee_ids = selectedEmployees.value
         form.pf_overrides = pfOverrides.value
+        form.income_taxes = incomeTaxOverrides.value   // ✅ ট্যাক্স ডেটা পাঠানো হচ্ছে
         form.post(route('payroll.generate'))
     }
 </script>
@@ -196,7 +189,6 @@
                         ← Back
                     </button>
                 </Link>
-
             </div>
 
             <!-- Flash -->
@@ -237,17 +229,6 @@
                         </div>
 
                         <!-- Status -->
-                        <!-- <div v-if="form.month && form.year"
-                             class="rounded-lg p-3 text-sm mb-5"
-                             :class="isGenerated ? 'bg-yellow-50 border border-yellow-200 text-yellow-700' : 'bg-green-50 border border-green-200 text-green-700'">
-                            <span v-if="isGenerated">
-                                ⚠️ Already generated — you can add missing employees only.
-                            </span>
-                            <span v-else>
-                                ✅ Ready to generate for {{ selectedMonthLabel }}
-                            </span>
-                        </div> -->
-
                         <div v-if="form.month && form.year"
                             class="rounded-lg p-3 text-sm mb-4"
                             :class="{
@@ -267,14 +248,6 @@
                             </span>
                         </div>
 
-                        <!-- Summary Preview -->
-                        <!-- <div v-if="selectedEmployees.length > 0"
-                             class="bg-blue-50 border border-blue-200 rounded-lg p-3 text-sm mb-5">
-                            <p class="text-blue-800 font-medium">{{ selectedEmployees.length }} employees selected</p>
-                            <p class="text-blue-600 mt-0.5">
-                                Total Gross: ৳ {{ formatAmount(totalGross) }}
-                            </p>
-                        </div> -->
                         <!-- ── Summary Card ── -->
                         <div v-if="selectedEmployees.length > 0"
                              class="bg-indigo-50 border border-indigo-200 rounded-lg p-3 text-sm space-y-1.5">
@@ -289,20 +262,15 @@
                                 <span>PF Deduction</span>
                                 <span class="font-medium">− ৳ {{ formatAmount(totalPfEmployee) }}</span>
                             </div>
+                            <div class="flex justify-between text-red-500">
+                                <span>Income Tax</span>
+                                <span class="font-medium">− ৳ {{ formatAmount(totalIncomeTax) }}</span>
+                            </div>
                             <div class="flex justify-between text-green-700 border-t border-indigo-200 pt-1.5 font-semibold">
                                 <span>Net Payable</span>
                                 <span>৳ {{ formatAmount(totalNetPayable) }}</span>
                             </div>
                         </div>
-
-                        <!-- <button
-                            @click="submit"
-                            :disabled="form.processing || !form.month || !form.year || selectedEmployees.length === 0"
-                            class="w-full py-2.5 bg-blue-900 text-white rounded-lg text-sm font-medium hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            <span v-if="form.processing">⏳ Generating...</span>
-                            <span v-else>⚡ Generate Payroll</span>
-                        </button> -->
 
                         <button
                             @click="submit"
@@ -346,7 +314,7 @@
                         </div>
 
                         <div class="overflow-x-auto overflow-y-auto max-h-96">
-                            <table class="min-w-[1100px] w-full text-sm">
+                            <table class="min-w-[1250px] w-full text-sm">
                                 <thead class="bg-gray-50 sticky top-0">
                                     <tr>
                                         <th class="px-4 py-2 w-10">
@@ -364,6 +332,10 @@
                                         </th>
                                         <th class="px-3 py-2 text-right text-xs font-semibold text-red-500">
                                             PF Cut
+                                        </th>
+                                        <!-- Income Tax Column -->
+                                        <th class="px-3 py-2 text-center text-xs font-semibold text-orange-600">
+                                            Income Tax
                                         </th>
                                         <th class="px-3 py-2 text-right text-xs font-semibold text-green-600">
                                             Net Pay
@@ -412,13 +384,27 @@
                                             <span v-else class="text-gray-300">—</span>
                                         </td>
 
+                                        <!-- Income Tax Input (manual, editable per employee) -->
+                                        <td class="px-3 py-2.5 text-center" @click.stop>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                :value="incomeTaxOverrides[emp.id] ?? emp.income_tax ?? 0"
+                                                @input="onTaxChange(emp.id, ($event.target as HTMLInputElement).value)"
+                                                placeholder="0.00"
+                                                class="w-24 text-xs text-right rounded border border-orange-200 px-2 py-1
+                                                       bg-white text-gray-700 focus:outline-none focus:ring-1
+                                                       focus:ring-orange-400" />
+                                        </td>
+
                                         <!-- Net Pay -->
                                         <td class="px-3 py-2.5 text-right font-semibold text-green-700 text-xs">
                                             ৳ {{ formatAmount(getNetSalary(emp)) }}
                                         </td>
                                     </tr>
                                     <tr v-if="filteredEmployees.length === 0">
-                                        <td colspan="7" class="px-4 py-6 text-center text-gray-400">
+                                        <td colspan="8" class="px-4 py-6 text-center text-gray-400">
                                             No employees found
                                         </td>
                                     </tr>
@@ -432,5 +418,3 @@
         </div>
     </AppLayout>
 </template>
-
-

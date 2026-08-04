@@ -9,7 +9,7 @@ class PayrollMonth extends Model
     protected $fillable = [
         'year', 'month', 'salary_month', 'status',
         'payment_date', 'approved_by', 'approved_at',
-        'created_by', 'notes',
+        'created_by', 'notes','journal_entry_id',
     ];
 
     protected $casts = [

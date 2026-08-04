@@ -30,6 +30,71 @@
             } */
         </style>
 
+        {{-- Print Styles --}}
+        <style>
+            @media print {
+                @page { margin: 8mm; }
+
+                html, body {
+                    background: white !important;
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    overflow: visible !important;
+                }
+
+                /* Hide sidebar completely */
+                [data-slot="sidebar"],
+                [data-sidebar="sidebar"],
+                .group[data-slot="sidebar"] {
+                    display: none !important;
+                    position: static !important;
+                }
+
+                /* Fix sidebar wrapper: remove flex, let content flow */
+                [data-slot="sidebar-wrapper"] {
+                    display: block !important;
+                    min-height: auto !important;
+                    overflow: visible !important;
+                    transform: none !important;
+                }
+
+                /* SidebarInset: expand full width */
+                [data-slot="sidebar-inset"] {
+                    margin: 0 !important;
+                    padding: 0 !important;
+                    width: 100% !important;
+                    max-width: 100% !important;
+                    min-height: auto !important;
+                    box-shadow: none !important;
+                    border-radius: 0 !important;
+                }
+
+                /* Hide AppSidebarHeader (breadcrumbs bar) */
+                [data-slot="sidebar-inset"] > header {
+                    display: none !important;
+                }
+
+                /* Hide buttons row */
+                .print\:hidden {
+                    display: none !important;
+                }
+
+                /* Payslip print fix */
+                #payslip-content {
+                    box-shadow: none !important;
+                    border: none !important;
+                    border-radius: 0 !important;
+                    overflow: visible !important;
+                }
+
+                /* Ensure background colors print */
+                * {
+                    -webkit-print-color-adjust: exact !important;
+                    print-color-adjust: exact !important;
+                }
+            }
+        </style>
+
         <title inertia>{{ config('app.name', 'Account') }}</title>
 
         {{-- <link rel="icon" href="/favicon.ico" sizes="any"> --}}

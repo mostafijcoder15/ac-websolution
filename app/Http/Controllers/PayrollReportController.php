@@ -26,7 +26,8 @@ class PayrollReportController extends Controller
                 COUNT(*) as total_months,
                 SUM(COALESCE((SELECT SUM(gross_salary) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_gross,
                 SUM(COALESCE((SELECT SUM(net_salary) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_net,
-                SUM(COALESCE((SELECT SUM(provident_fund_employee) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_pf
+                SUM(COALESCE((SELECT SUM(provident_fund_employee) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_pf,
+                SUM(COALESCE((SELECT SUM(income_tax) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_income_tax
             ')
             ->when($request->filled('year'), fn($q) => $q->where('year', $request->year))
             ->groupBy('year')
@@ -36,7 +37,7 @@ class PayrollReportController extends Controller
 
 
         // ── Monthly breakdown (per payroll run) ──────────────────
-         
+
 
         $months = PayrollMonth::query()
             ->with(['approvedBy'])
@@ -91,6 +92,7 @@ class PayrollReportController extends Controller
                 SUM(payroll_details.total_deduction) as total_deduction,
                 SUM(payroll_details.provident_fund_employee) as total_pf_employee,
                 SUM(payroll_details.provident_fund_employer) as total_pf_employer,
+                SUM(payroll_details.income_tax) as total_income_tax,
                 SUM(CASE WHEN payroll_details.payment_status = "paid" THEN 1 ELSE 0 END) as paid_count,
                 SUM(CASE WHEN payroll_details.payment_status = "unpaid" THEN 1 ELSE 0 END) as unpaid_count
             ')
@@ -106,6 +108,7 @@ class PayrollReportController extends Controller
             $pm->total_deduction       = $agg->total_deduction       ?? 0;
             $pm->total_pf_employee     = $agg->total_pf_employee     ?? 0;
             $pm->total_pf_employer     = $agg->total_pf_employer     ?? 0;
+            $pm->total_income_tax      = $agg->total_income_tax      ?? 0;
             $pm->paid_count            = $agg->paid_count            ?? 0;
             $pm->unpaid_count          = $agg->unpaid_count          ?? 0;
             return $pm;
@@ -129,6 +132,7 @@ class PayrollReportController extends Controller
                 DB::raw('SUM(payroll_details.total_deduction) as total_deduction'),
                 DB::raw('SUM(payroll_details.provident_fund_employee) as total_pf_employee'),
                 DB::raw('SUM(payroll_details.provident_fund_employer) as total_pf_employer'),
+                DB::raw('SUM(payroll_details.income_tax) as total_income_tax'),
                 DB::raw('SUM(CASE WHEN payroll_details.payment_status = "paid" THEN 1 ELSE 0 END) as paid_months'),
                 DB::raw('SUM(CASE WHEN payroll_details.payment_status = "unpaid" THEN 1 ELSE 0 END) as unpaid_months')
             )

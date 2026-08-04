@@ -62,11 +62,17 @@
         window.print()
     }
 
+    // function downloadPdf() {
+    //     window.open(
+    //         route('payroll.payslip.pdf', detail.id),
+    //         '_blank'
+    //     )
+    // }
+
     function downloadPdf() {
-        window.open(
-            route('payroll.payslip.pdf', detail.id),
-            '_blank'
-        )
+        window.location.href = route('payroll.payslip_pdf', {
+            detail: props.detail.id
+        });
     }
 </script>
 <template>
@@ -314,19 +320,4 @@
 
 
 
-<style>
-@media print {
-    /* Print এ শুধু payslip দেখাবে */
-    body * { visibility: hidden; }
-    #payslip-content,
-    #payslip-content * { visibility: visible; }
-    #payslip-content {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        box-shadow: none !important;
-        border: none !important;
-    }
-}
-</style>
+

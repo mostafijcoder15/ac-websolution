@@ -1,0 +1,38 @@
+@page {
+    margin: 10mm;
+}
+
+@media print {
+    [data-slot="sidebar"],
+    [data-sidebar="sidebar"] {
+        display: none !important;
+        width: 0 !important;
+    }
+
+    [data-slot="sidebar-wrapper"] {
+        display: block !important;
+        min-height: auto !important;
+        flex-direction: column !important;
+    }
+
+    [data-slot="sidebar-inset"] {
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+    }
+
+    main[data-slot="sidebar-inset"] > header {
+        display: none !important;
+    }
+
+    .print\:hidden {
+        display: none !important;
+    }
+
+    body {
+        background: white !important;
+    }
+}

@@ -19,6 +19,7 @@ class PayrollDetail extends Model
         'other_deduction', 'total_deduction', 'net_salary',
         'payment_status', 'payment_method', 'payment_date',
         'transaction_reference', 'payment_notes', 'paid_by', 'paid_at',
+        'payment_journal_entry_id',
     ];
 
     protected $casts = [

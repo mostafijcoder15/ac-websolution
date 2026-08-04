@@ -9,6 +9,7 @@ use App\Models\Employee;
 use App\Models\PfPolicy;
 use App\Models\ProvidentFund;
 use App\Services\PayrollService;
+use App\Services\PayrollJournalService;
 use Inertia\Inertia;
 use Inertia\Response;
 use Carbon\Carbon;
@@ -17,7 +18,10 @@ use DB;
 
 class PayrollController extends Controller
 {
-    public function __construct(protected PayrollService $payrollService) {}
+    public function __construct(
+        protected PayrollService $payrollService,
+        protected PayrollJournalService $payrollJournalService,
+    ) {}
     /**
      * Display a listing of the resource.
      */
@@ -97,8 +101,10 @@ class PayrollController extends Controller
             'month'        => 'required|integer|min:1|max:12',
             'employee_ids' => 'nullable|array',
             'employee_ids.*' => 'exists:employees,id',
-            'pf_overrides'              => 'nullable|array',
-            'pf_overrides.*'            => 'nullable|integer|exists:pf_policies,id',
+            'pf_overrides'   => 'nullable|array',
+            'pf_overrides.*' => 'nullable|integer|exists:pf_policies,id',
+            'income_taxes'    => 'nullable|array',
+            'income_taxes.*'  => 'nullable|numeric|min:0',
         ]);
 
         // Duplicate check
@@ -122,20 +128,14 @@ class PayrollController extends Controller
         $count = $this->payrollService->generate(
             $payrollMonth,
             $request->employee_ids ?? [],
-            $request->pf_overrides ?? []
+            $request->pf_overrides ?? [],
+            $request->income_taxes ?? []
         );
 
         return redirect()->route('payroll.show', $payrollMonth->id)
             ->with('success', "{$count} employees payroll generated successfully.");
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
 
     /**
      * Display the specified resource.
@@ -179,6 +179,17 @@ class PayrollController extends Controller
             'approved_at' => now(),
         ]);
 
+        DB::transaction(function () use ($payroll) {
+            $payroll->update([
+                'status'      => 'approved',
+                'approved_by' => auth()->id(),
+                'approved_at' => now(),
+            ]);
+
+            // Approval Journal Entry
+            $this->payrollJournalService->createApprovalEntry($payroll);
+        });
+
         return back()->with('success', 'Payroll approved successfully.');
     }
 
@@ -195,26 +206,34 @@ class PayrollController extends Controller
             'payment_notes'         => 'nullable|string',
         ]);
 
-        $detail->update([
-            'payment_status'        => 'paid',
-            'payment_method'        => $request->payment_method,
-            'payment_date'          => $request->payment_date,
-            'transaction_reference' => $request->transaction_reference,
-            'payment_notes'         => $request->payment_notes,
-            'paid_by'               => auth()->id(),
-            'paid_at'               => now(),
-        ]);
+        // Bank account code — payment method অনুযায়ী
+        $bankCode = $this->getBankAccountCode($request->payment_method);
 
-        // সব paid হলে payroll month disburse করুন
-        $allPaid = $detail->payrollMonth->payrollDetails()
-            ->where('payment_status', 'unpaid')->doesntExist();
-
-        if ($allPaid) {
-            $detail->payrollMonth->update([
-                'status'       => 'disbursed',
-                'payment_date' => $request->payment_date,
+        DB::transaction(function () use ($request, $detail, $bankCode) {
+            $detail->update([
+                'payment_status'        => 'paid',
+                'payment_method'        => $request->payment_method,
+                'payment_date'          => $request->payment_date,
+                'transaction_reference' => $request->transaction_reference,
+                'payment_notes'         => $request->payment_notes,
+                'paid_by'               => auth()->id(),
+                'paid_at'               => now(),
             ]);
-        }
+
+            //  Payment Journal Entry
+            $this->payrollJournalService->createPaymentEntry($detail, $bankCode);
+
+            // সব paid হলে disbursed
+            $allPaid = $detail->payrollMonth->payrollDetails()
+                ->where('payment_status', 'unpaid')->doesntExist();
+
+            if ($allPaid) {
+                $detail->payrollMonth->update([
+                    'status'       => 'disbursed',
+                    'payment_date' => $request->payment_date,
+                ]);
+            }
+        });
 
         return back()->with('success', 'Payment recorded successfully.');
     }
@@ -234,27 +253,38 @@ class PayrollController extends Controller
             'detail_ids.*'          => 'exists:payroll_details,id',
         ]);
 
-        PayrollDetail::whereIn('id', $request->detail_ids)
-            ->where('payment_status', 'unpaid')
-            ->update([
-                'payment_status'        => 'paid',
-                'payment_method'        => $request->payment_method,
-                'payment_date'          => $request->payment_date,
-                'transaction_reference' => $request->transaction_reference,
-                'payment_notes'         => $request->payment_notes,
-                'paid_by'               => auth()->id(),
-                'paid_at'               => now(),
-            ]);
+        $bankCode = $this->getBankAccountCode($request->payment_method);
 
-        $allPaid = $payroll->payrollDetails()
-            ->where('payment_status', 'unpaid')->doesntExist();
+        DB::transaction(function () use ($request, $payroll, $bankCode) {
+            PayrollDetail::whereIn('id', $request->detail_ids)
+                ->where('payment_status', 'unpaid')
+                ->update([
+                    'payment_status'        => 'paid',
+                    'payment_method'        => $request->payment_method,
+                    'payment_date'          => $request->payment_date,
+                    'transaction_reference' => $request->transaction_reference,
+                    'payment_notes'         => $request->payment_notes,
+                    'paid_by'               => auth()->id(),
+                    'paid_at'               => now(),
+                ]);
 
-        if ($allPaid) {
-            $payroll->update([
-                'status'       => 'disbursed',
-                'payment_date' => $request->payment_date,
-            ]);
-        }
+            // Bulk Payment Journal Entry
+            $this->payrollJournalService->createBulkPaymentEntry(
+                $payroll,
+                $request->detail_ids,
+                $bankCode
+            );
+
+            $allPaid = $payroll->payrollDetails()
+                ->where('payment_status', 'unpaid')->doesntExist();
+
+            if ($allPaid) {
+                $payroll->update([
+                    'status'       => 'disbursed',
+                    'payment_date' => $request->payment_date,
+                ]);
+            }
+        });
 
         return back()->with('success', 'Bulk payment recorded successfully.');
     }
@@ -271,25 +301,81 @@ class PayrollController extends Controller
 
 
 
-    public function downloadPayslip($id)
+    // public function downloadPayslip($id)
+    // {
+    //     $detail = PayrollDetail::with([
+    //         'employee.department',
+    //         'employee.designation',
+    //         'payrollMonth'
+    //     ])->findOrFail($id);
+
+    //     $pdf = Pdf::loadView('pdf.payslip', compact('detail'));
+
+    //     return $pdf->download(
+    //         'Payslip-'.$detail->employee->employee_id.'.pdf'
+    //     );
+    // }
+
+   public function downloadPayslip($id)
     {
         $detail = PayrollDetail::with([
             'employee.department',
             'employee.designation',
-            'payrollMonth'
+            'payrollMonth',
         ])->findOrFail($id);
 
-        $pdf = Pdf::loadView('pdf.payslip', compact('detail'));
+        $monthLabel = $detail->payrollMonth->month_label;
+
+        $earnings = [
+            ['label' => 'Basic Salary', 'value' => $detail->basic_salary],
+            ['label' => 'House Rent Allowance', 'value' => $detail->house_rent_allowance],
+            ['label' => 'Medical Allowance', 'value' => $detail->medical_allowance],
+            ['label' => 'Transport Allowance', 'value' => $detail->transport_allowance],
+            ['label' => 'Mobile Allowance', 'value' => $detail->mobile_allowance],
+            ['label' => 'Other Allowance', 'value' => $detail->other_allowance],
+            ['label' => 'Overtime', 'value' => $detail->ot_amount],
+            ['label' => 'Bonus', 'value' => $detail->bonus_amount],
+        ];
+
+        $deductions = [
+            ['label' => 'Absent Deduction', 'value' => $detail->absent_deduction],
+            ['label' => 'Late Deduction', 'value' => $detail->late_deduction],
+            ['label' => 'Provident Fund (Employee)', 'value' => $detail->provident_fund_employee],
+            ['label' => 'Income Tax', 'value' => $detail->income_tax],
+            ['label' => 'Loan Installment', 'value' => $detail->loan_installment],
+            ['label' => 'Advance Recovery', 'value' => $detail->advance_deduction],
+            ['label' => 'Other Deduction', 'value' => $detail->other_deduction],
+        ];
+
+        $formatAmount = fn($value) => number_format((float) ($value ?? 0), 2);
+
+        $formatDate = fn($date) => $date
+            ? Carbon::parse($date)->format('d M, Y')
+            : '—';
+
+        $pdf = Pdf::loadView('pdf.payslip', [
+            'detail'        => $detail,
+            'monthLabel'    => $monthLabel,
+            'earnings'      => $earnings,
+            'deductions'    => $deductions,
+            'formatAmount'  => $formatAmount,
+            'formatDate'    => $formatDate,
+        ])->setPaper('a4');
 
         return $pdf->download(
-            'Payslip-'.$detail->employee->employee_id.'.pdf'
+            'Payslip-' .
+            $detail->employee->employee_id .
+            '-' .
+            str_replace(' ', '-', $monthLabel) .
+            '.pdf'
         );
     }
 
-
     public function destroy($id)
     {
-        $payroll = PayrollMonth::findOrFail($id);
+
+        $payroll = PayrollMonth::with('payrollDetails')->findOrFail($id);
+
         // Disbursed → delete করা যাবে না
         // if ($payroll->status === 'disbursed') {
         //     return back()->with('error', 'Disbursed payroll cannot be deleted.');
@@ -305,15 +391,50 @@ class PayrollController extends Controller
         // }
 
         DB::transaction(function () use ($payroll) {
-            // PF ledger entries delete করুন আগে
+            //  Approved হলে — Approval Journal Entry reverse করুন
+            if ($payroll->status === 'approved' && $payroll->journal_entry_id) {
+                $this->reverseJournalEntry($payroll->journal_entry_id, "Reversal: Payroll Delete - {$payroll->month_label}");
+            }
+
+            // PF ledger entries delete
             $detailIds = $payroll->payrollDetails()->pluck('id');
             ProvidentFund::whereIn('payroll_detail_id', $detailIds)->delete();
 
-            // payroll_details CASCADE delete হবে automatically
+            // payroll_months delete → payroll_details CASCADE
             $payroll->delete();
         });
 
         return redirect()->route('payroll.index')
             ->with('success', 'Payroll deleted successfully.');
+    }
+
+    private function getBankAccountCode(string $paymentMethod): string
+    {
+        return match($paymentMethod) {
+            'bank' => '1121',  // IBBL Bank — আপনার COA code অনুযায়ী
+            'mfs'  => '1131',  // MFS (bKash/Nagad) — আপনার COA code
+            'cash' => '1110',  // Cash — আপনার COA code
+            default => '1121',
+        };
+    }
+
+    private function reverseJournalEntry(int $journalEntryId, string $description): void
+    {
+        $original = \App\Models\JournalEntry::with('details.account')->find($journalEntryId);
+        if (!$original) return;
+
+        $reverseLines = $original->details->map(fn($line) => [
+            'account_code' => $line->account->account_code,
+            'debit'        => $line->credit,   // উল্টো
+            'credit'       => $line->debit,    // উল্টো
+            'remarks'      => 'Reversal: ' . $line->remarks,
+        ])->toArray();
+
+        app(JournalService::class)->createEntry(
+            transactionType: 'payment',
+            description: $description,
+            lines: $reverseLines,
+            voucherNo: 'REV-' . $original->voucher_no
+        );
     }
 }

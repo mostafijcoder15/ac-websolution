@@ -42,17 +42,38 @@ function monthLabel(val) {
   return monthList.find(m => m.value == val)?.label ?? val
 }
 
-// ─── Apply Filter ─────────────────────────────────────────────────
-// function applyFilter() {
-//     router.get(route('payroll-report.report'), {
-//         year:           filterYear.value   || undefined,
-//         month:          filterMonth.value  || undefined,
-//         department_id:  filterDept.value   || undefined,
-//         payment_status: filterStatus.value || undefined,
-//         search:         filterSearch.value || undefined,
-//     }, { preserveState: true, replace: true })
-// }
+// ─── Detail Tab: Group by Month (newest month first) ──────────────
+// short label যেমন "Jun-26" — group header এ দেখানো হবে
+const monthShortList = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
+function monthYearShortLabel(month, year) {
+    const m = monthShortList[(month ?? 1) - 1] ?? month
+    const y = String(year ?? '').slice(-2)
+    return `${m}-${y}`
+}
+
+// details.data আগে থেকেই controller এ orderByDesc(year) → orderByDesc(month) করে সাজানো,
+// তাই এখানে শুধু consecutive row গুলো month অনুযায়ী group করলেই top month প্রথমে আসবে।
+const groupedDetails = computed(() => {
+    const groups: Array<{ key: string; month: number; year: number; rows: any[] }> = []
+    let currentKey: string | null = null
+
+    ;(props.details.data ?? []).forEach((d: any) => {
+        const month = d.payroll_month?.month
+        const year  = d.payroll_month?.year
+        const key   = `${year}-${month}`
+
+        if (key !== currentKey) {
+            groups.push({ key, month, year, rows: [] })
+            currentKey = key
+        }
+        groups[groups.length - 1].rows.push(d)
+    })
+
+    return groups
+})
+
+// ─── Apply Filter ─────────────────────────────────────────────────
 function applyFilter() {
     router.get(route('payroll-report.report'), {
         year:           filterYear.value   || undefined,
@@ -80,12 +101,6 @@ function resetFilter() {
 }
 
 // Search debounce
-// let searchTimer: any = null
-// watch(filterSearch, () => {
-//     clearTimeout(searchTimer)
-//     searchTimer = setTimeout(applyFilter, 400)
-// })
-
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 watch(filterSearch, () => {
     if (searchTimer) clearTimeout(searchTimer)
@@ -99,11 +114,15 @@ watch(() => props.filters, (f) => {
     filterStatus.value = f?.payment_status ?? ''
     filterSearch.value = f?.search ?? ''
 }, { deep: true })
+
 // ─── Summary Totals ───────────────────────────────────────────────
 const grandTotal = computed(() => ({
-    gross: props.yearSummary.reduce((s, y) => s + parseFloat(y.total_gross || 0), 0),
-    net:   props.yearSummary.reduce((s, y) => s + parseFloat(y.total_net   || 0), 0),
-    pf:    props.yearSummary.reduce((s, y) => s + parseFloat(y.total_pf    || 0), 0),
+    gross:      props.yearSummary.reduce((s, y) => s + parseFloat(y.total_gross || 0), 0),
+    net:        props.yearSummary.reduce((s, y) => s + parseFloat(y.total_net   || 0), 0),
+    pf:         props.yearSummary.reduce((s, y) => s + parseFloat(y.total_pf    || 0), 0),
+    // ✅ yearSummary query তে total_income_tax না থাকলে এটা সবসময় 0 দেখাবে —
+    // controller এর yearSummary aggregate query তে SUM(income_tax) as total_income_tax যোগ করতে হবে
+    incomeTax:  props.yearSummary.reduce((s, y) => s + parseFloat(y.total_income_tax || 0), 0),
 }))
 
 // ─── Helpers ──────────────────────────────────────────────────────
@@ -147,7 +166,7 @@ function payStatusClass(status) {
             </div>
 
             <!-- ── Summary Cards ───────────────────────────────── -->
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
                 <div class="bg-white rounded-xl border shadow-sm p-4">
                     <p class="text-xs text-gray-500 mb-1">Total Gross Paid</p>
                     <p class="text-2xl font-bold text-gray-800">৳ {{ formatAmount(grandTotal.gross) }}</p>
@@ -159,6 +178,11 @@ function payStatusClass(status) {
                 <div class="bg-white rounded-xl border shadow-sm p-4">
                     <p class="text-xs text-gray-500 mb-1">Total PF Collected</p>
                     <p class="text-2xl font-bold text-indigo-700">৳ {{ formatAmount(grandTotal.pf) }}</p>
+                </div>
+                <!-- ✅ নতুন Summary Card -->
+                <div class="bg-white rounded-xl border shadow-sm p-4">
+                    <p class="text-xs text-gray-500 mb-1">Total Income Tax</p>
+                    <p class="text-2xl font-bold text-orange-600">৳ {{ formatAmount(grandTotal.incomeTax) }}</p>
                 </div>
             </div>
 
@@ -246,7 +270,9 @@ function payStatusClass(status) {
 
             <!-- ── Monthly Summary Tab ─────────────────────────── -->
             <div v-if="activeTab === 'monthly'" class="bg-white rounded-xl border shadow-sm overflow-hidden">
-                <table class="w-full text-sm">
+                <!-- ✅ horizontal scroll wrapper — কলাম বেড়ে গেলে টেবিল ভাঙবে না -->
+                <div class="overflow-x-auto">
+                <table class="w-full text-sm min-w-[1050px]">
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Month</th>
@@ -254,6 +280,8 @@ function payStatusClass(status) {
                             <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500">Gross</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-red-500">Deduction</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-500">PF (Emp)</th>
+                            <!-- ✅ নতুন কলাম -->
+                            <th class="px-4 py-3 text-right text-xs font-semibold text-orange-600">Income Tax</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-green-600">Net Pay</th>
                             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Paid</th>
                             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Unpaid</th>
@@ -279,6 +307,10 @@ function payStatusClass(status) {
                             <td class="px-4 py-3 text-right text-indigo-600">
                                 ৳ {{ formatAmount(pm.total_pf_employee) }}
                             </td>
+                            <!-- ✅ Income Tax cell — controller থেকে pm.total_income_tax আসতে হবে -->
+                            <td class="px-4 py-3 text-right text-orange-600">
+                                ৳ {{ formatAmount(pm.total_income_tax) }}
+                            </td>
                             <td class="px-4 py-3 text-right font-semibold text-green-700">
                                 ৳ {{ formatAmount(pm.total_net) }}
                             </td>
@@ -303,7 +335,7 @@ function payStatusClass(status) {
                             </td>
                         </tr>
                         <tr v-if="months.data?.length === 0">
-                            <td colspan="10" class="px-4 py-8 text-center text-gray-400">
+                            <td colspan="11" class="px-4 py-8 text-center text-gray-400">
                                 No payroll records found
                             </td>
                         </tr>
@@ -324,6 +356,10 @@ function payStatusClass(status) {
                             <td class="px-4 py-3 text-right font-semibold text-indigo-600">
                                 ৳ {{ formatAmount(months.data.reduce((s, m) => s + parseFloat(m.total_pf_employee || 0), 0)) }}
                             </td>
+                            <!-- ✅ Income Tax footer total -->
+                            <td class="px-4 py-3 text-right font-semibold text-orange-600">
+                                ৳ {{ formatAmount(months.data.reduce((s, m) => s + parseFloat(m.total_income_tax || 0), 0)) }}
+                            </td>
                             <td class="px-4 py-3 text-right font-semibold text-green-700">
                                 ৳ {{ formatAmount(months.data.reduce((s, m) => s + parseFloat(m.total_net || 0), 0)) }}
                             </td>
@@ -331,6 +367,7 @@ function payStatusClass(status) {
                         </tr>
                     </tfoot>
                 </table>
+                </div>
 
                 <!-- Pagination -->
                 <div v-if="months.last_page > 1" class="flex justify-center gap-1 p-4 border-t">
@@ -344,8 +381,11 @@ function payStatusClass(status) {
                 </div>
             </div>
 
+            <!-- ── Employee Wise Total Tab ─────────────────────── -->
             <div v-if="activeTab === 'employee'" class="bg-white rounded-xl border shadow-sm overflow-hidden">
-                <table class="w-full text-sm">
+                <!-- ✅ horizontal scroll wrapper -->
+                <div class="overflow-x-auto">
+                <table class="w-full text-sm min-w-[1000px]">
                     <thead class="bg-gray-50">
                         <tr>
                             <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Employee</th>
@@ -354,6 +394,8 @@ function payStatusClass(status) {
                             <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500">Total Gross</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-red-500">Total Deduction</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-500">Total PF (Emp)</th>
+                            <!-- ✅ নতুন কলাম -->
+                            <th class="px-4 py-3 text-right text-xs font-semibold text-orange-600">Total Income Tax</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-green-600">Total Net Pay</th>
                         </tr>
                     </thead>
@@ -368,13 +410,16 @@ function payStatusClass(status) {
                             <td class="px-4 py-3 text-right text-gray-700">৳ {{ formatAmount(e.total_gross) }}</td>
                             <td class="px-4 py-3 text-right text-red-500">৳ {{ formatAmount(e.total_deduction) }}</td>
                             <td class="px-4 py-3 text-right text-indigo-600">৳ {{ formatAmount(e.total_pf_employee) }}</td>
+                            <!-- ✅ Income Tax cell — controller থেকে e.total_income_tax আসতে হবে -->
+                            <td class="px-4 py-3 text-right text-orange-600">৳ {{ formatAmount(e.total_income_tax) }}</td>
                             <td class="px-4 py-3 text-right font-semibold text-green-700">৳ {{ formatAmount(e.total_net) }}</td>
                         </tr>
                         <tr v-if="employeeSummary.data?.length === 0">
-                            <td colspan="7" class="px-4 py-8 text-center text-gray-400">No records found</td>
+                            <td colspan="8" class="px-4 py-8 text-center text-gray-400">No records found</td>
                         </tr>
                     </tbody>
                 </table>
+                </div>
 
                 <div v-if="employeeSummary.last_page > 1" class="flex justify-center gap-1 p-4 border-t">
                     <Link v-for="link in employeeSummary.links" :key="link.label"
@@ -385,25 +430,37 @@ function payStatusClass(status) {
                 </div>
             </div>
 
-            <!-- ── Employee Detail Tab ─────────────────────────── -->
+            <!-- ── Employee Detail Tab (Month-wise Grouped) ────── -->
             <div v-if="activeTab === 'detail'" class="bg-white rounded-xl border shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
-                    <table class="w-full text-sm min-w-[900px]">
+                    <table class="w-full text-sm min-w-[950px]">
                         <thead class="bg-gray-50">
                             <tr>
+                                <!-- ✅ আলাদা Month কলাম আর নেই — মাস এখন group header হিসেবে দেখানো হয় -->
                                 <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Employee</th>
                                 <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Department</th>
-                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Month</th>
                                 <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500">Gross</th>
                                 <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-500">PF</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-orange-600">Income Tax</th>
                                 <th class="px-4 py-3 text-right text-xs font-semibold text-red-500">Deduction</th>
                                 <th class="px-4 py-3 text-right text-xs font-semibold text-green-600">Net Pay</th>
                                 <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Pay Status</th>
                                 <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Pay Date</th>
                             </tr>
                         </thead>
-                        <tbody>
-                            <tr v-for="d in details.data" :key="d.id"
+
+                        <!-- ✅ প্রতিটা মাসের জন্য আলাদা tbody — উপরে group header, নিচে সেই মাসের employee গুলো -->
+                        <tbody v-for="group in groupedDetails" :key="group.key">
+                            <tr class="bg-blue-50 border-t border-blue-100">
+                                <td colspan="9" class="px-4 py-2 text-sm font-bold text-blue-900">
+                                    {{ monthYearShortLabel(group.month, group.year) }}
+                                    <span class="text-xs font-normal text-blue-500 ml-1">
+                                        ({{ monthLabel(group.month) }} {{ group.year }} — {{ group.rows.length }} employees)
+                                    </span>
+                                </td>
+                            </tr>
+
+                            <tr v-for="d in group.rows" :key="d.id"
                                 class="border-t hover:bg-gray-50 transition">
                                 <td class="px-4 py-3">
                                     <p class="font-medium text-gray-800">{{ d.employee?.name }}</p>
@@ -412,14 +469,14 @@ function payStatusClass(status) {
                                 <td class="px-4 py-3 text-gray-500 text-xs">
                                     {{ d.employee?.department?.name ?? '—' }}
                                 </td>
-                                <td class="px-4 py-3 text-gray-600">
-                                    {{ monthLabel(d.payroll_month?.month) }} {{ d.payroll_month?.year }}
-                                </td>
                                 <td class="px-4 py-3 text-right text-gray-700">
                                     ৳ {{ formatAmount(d.gross_salary) }}
                                 </td>
                                 <td class="px-4 py-3 text-right text-indigo-600">
                                     ৳ {{ formatAmount(d.provident_fund_employee) }}
+                                </td>
+                                <td class="px-4 py-3 text-right text-orange-600">
+                                    ৳ {{ formatAmount(d.income_tax) }}
                                 </td>
                                 <td class="px-4 py-3 text-right text-red-500">
                                     ৳ {{ formatAmount(d.total_deduction) }}
@@ -437,22 +494,28 @@ function payStatusClass(status) {
                                     {{ d.payment_date ?? '—' }}
                                 </td>
                             </tr>
-                            <tr v-if="details.data?.length === 0">
+                        </tbody>
+
+                        <tbody v-if="details.data?.length === 0">
+                            <tr>
                                 <td colspan="9" class="px-4 py-8 text-center text-gray-400">
                                     No records found
                                 </td>
                             </tr>
                         </tbody>
 
-                        <!-- Footer -->
+                        <!-- Footer: এই পেজে থাকা সব মাসের সম্মিলিত টোটাল -->
                         <tfoot v-if="details.data?.length > 0" class="bg-indigo-50 border-t-2 border-indigo-200">
                             <tr>
-                                <td colspan="3" class="px-4 py-3 font-semibold text-gray-700">Page Total</td>
+                                <td colspan="2" class="px-4 py-3 font-semibold text-gray-700">Page Total</td>
                                 <td class="px-4 py-3 text-right font-semibold text-gray-700">
                                     ৳ {{ formatAmount(details.data.reduce((s, d) => s + parseFloat(d.gross_salary || 0), 0)) }}
                                 </td>
                                 <td class="px-4 py-3 text-right font-semibold text-indigo-600">
                                     ৳ {{ formatAmount(details.data.reduce((s, d) => s + parseFloat(d.provident_fund_employee || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-orange-600">
+                                    ৳ {{ formatAmount(details.data.reduce((s, d) => s + parseFloat(d.income_tax || 0), 0)) }}
                                 </td>
                                 <td class="px-4 py-3 text-right font-semibold text-red-600">
                                     ৳ {{ formatAmount(details.data.reduce((s, d) => s + parseFloat(d.total_deduction || 0), 0)) }}
