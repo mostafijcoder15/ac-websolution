@@ -158,7 +158,7 @@ const printPage = () => window.print()
                     <tbody class="divide-y">
                     <tr v-for="(detail, index) in journal.details" :key="detail.id" class="hover:bg-gray-50">
                         <td class="px-4 py-3 text-black">{{ index + 1 }}</td>
-                        <td class="px-4 py-3 font-medium text-black">{{ detail.account?.account_name ?? '-' }} ({{ detail.account?.account_type ?? '-' }})</td>
+                        <td class="px-4 py-3 font-medium text-black">{{ detail.account?.account_name ?? '-' }}</td>
                         <td class="px-4 py-3 text-right text-black">{{ Number(detail.debit).toFixed(2) }}</td>
                         <td class="px-4 py-3 text-right text-black">{{ Number(detail.credit).toFixed(2) }}</td>
                         <td class="px-4 py-3 text-black">{{ detail.remarks ?? '-' }}</td>
