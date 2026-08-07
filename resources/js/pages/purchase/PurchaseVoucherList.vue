@@ -1,18 +1,14 @@
 <script setup lang="ts">
 import AppLayout from '@/layouts/AppLayout.vue';
+import { create as createPurchase } from '@/routes/purchase';
 import { purchase } from '@/routes';
-// import { reactive } from 'vue';
-// import axios from 'axios';
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
-import { Head, Link, router, usePage} from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Edit, Trash2, Eye } from 'lucide-vue-next'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import dayjs from "dayjs";
-// import { route } from 'ziggy-js';
-
-//const page = usePage();
-//const auth_user = page.props.auth.user
-
+import flatpickr from 'flatpickr'
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
@@ -22,10 +18,29 @@ const breadcrumbs: BreadcrumbItem[] = [
 ];
 
 const props = defineProps<{
-    vouchers: Array<any>;
+    vouchers: any;
+    paymentTypes: Array<string>;
+    filters: Record<string, string | undefined>;
 }>();
 
+const form = useForm({
+    voucher_no:   props.filters?.voucher_no   || '',
+    date_from:    props.filters?.date_from    || '',
+    date_to:      props.filters?.date_to      || '',
+    payment_type: props.filters?.payment_type || '',
+    status:       props.filters?.status       || '',
+})
 
+function filter() {
+    form.get(purchase().url)
+}
+
+function resetFilter() {
+    form.reset()
+    if (fpFrom) fpFrom.clear()
+    if (fpTo) fpTo.clear()
+    router.get(purchase().url)
+}
 
 function confirmDelete(id:any) {
   Swal.fire({
@@ -50,43 +65,144 @@ function confirmDelete(id:any) {
   })
 }
 
-// const confirmToggle = (member, event) => {
-//     const newStatus = member.status == 1 ? 0 : 1
-//     const statusText = newStatus == 1 ? 'activate' : 'deactivate'
+// Refs for flatpickr
+const fromDateRef = ref<HTMLInputElement | null>(null)
+const toDateRef = ref<HTMLInputElement | null>(null)
+let fpFrom: flatpickr.Instance | null = null
+let fpTo: flatpickr.Instance | null = null
 
-//     // Prevent immediate checkbox change
-//     event.target.checked = member.status == 1
+onMounted(() => {
+  if (!fromDateRef.value || !toDateRef.value) return
 
-//     Swal.fire({
-//         title: `Are you sure you want to ${statusText} this member?`,
-//         icon: 'warning',
-//         showCancelButton: true,
-//         confirmButtonText: 'Yes',
-//         cancelButtonText: 'No',
-//         reverseButtons: true
-//     }).then((result) => {
-//         if (result.isConfirmed) {
-//             router.post(`/membership/toggle-status/${member.id}`, {}, {
-//                 preserveScroll: true,
-//                 onSuccess: () => {
-//                     // Update status only after confirmation
-//                     member.status = newStatus
-//                     Swal.fire('Updated!', 'Member status has been updated.', 'success')
-//                 }
-//             })
-//         }
-//         // else do nothing, toggle visually stays in original state
-//     })
-// }
+  // From Date
+  fpFrom = flatpickr(fromDateRef.value, {
+    dateFormat: 'd-m-Y',
+    defaultDate: form.date_from || undefined,
+    onChange: (_, dateStr) => {
+      form.date_from = dateStr
+      if (fpTo) {
+        fpTo.set('minDate', dateStr)
+      }
+    }
+  })
 
+  // To Date
+  fpTo = flatpickr(toDateRef.value, {
+    dateFormat: 'd-m-Y',
+    defaultDate: form.date_to || undefined,
+    minDate: form.date_from || undefined,
+    onChange: (_, dateStr) => {
+      form.date_to = dateStr
+    }
+  })
+})
+
+onBeforeUnmount(() => {
+  if (fpFrom) fpFrom.destroy()
+  if (fpTo) fpTo.destroy()
+})
 </script>
 
 <template>
     <Head title="Purchase Voucher List" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-            <Link :href="`purchase/create`" class="text-end "><button class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">Add New Purchase </button></Link>
-             <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+
+            <!-- Filters -->
+            <div class="bg-gray-200 shadow rounded-lg mb-2">
+                <div class="p-4">
+                    <div class="flex justify-between items-center mb-3">
+                        <h6 class="text-gray-900 font-semibold flex items-center">
+                            <i class="bi bi-funnel me-1 mr-1"></i> Filter
+                        </h6>
+                    </div>
+                    <form @submit.prevent="filter" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+
+                            <!-- Purchase No -->
+                            <div class="md:col-span-3">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Purchase No</label>
+                                <input v-model="form.voucher_no"
+                                    type="text"
+                                    placeholder="Search purchase no..."
+                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                    text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-50"
+                                />
+                            </div>
+
+                            <!-- From Date -->
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">From Date</label>
+                                <input
+                                    ref="fromDateRef"
+                                    type="text"
+                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                    text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-50"
+                                    placeholder="Select from date"
+                                />
+                            </div>
+
+                            <!-- To Date -->
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">To Date</label>
+                                <input
+                                    ref="toDateRef"
+                                    type="text"
+                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2
+                                    text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-50"
+                                    placeholder="Select to date"
+                                />
+                            </div>
+
+                            <!-- Payment Type -->
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Payment Type</label>
+                                <select v-model="form.payment_type"
+                                    class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
+                                >
+                                    <option value="">All Types</option>
+                                    <option v-for="pt in paymentTypes" :key="pt" :value="pt">{{ pt }}</option>
+                                </select>
+                            </div>
+
+                            <!-- Status -->
+                            <div class="md:col-span-2">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Status</label>
+                                <select v-model="form.status"
+                                    class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
+                                >
+                                    <option value="">All Status</option>
+                                    <option value="pending">Pending</option>
+                                    <option value="paid">Paid</option>
+                                    <option value="partial">Partial</option>
+                                </select>
+                            </div>
+
+                            <!-- Buttons -->
+                            <div class="md:col-span-1 flex gap-2">
+                                <button
+                                    type="submit"
+                                    :disabled="form.processing"
+                                    class="flex items-center justify-center text-white text-md px-3 py-2 rounded rounded-lg bg-blue-900 px-4 py-2 hover:bg-blue-500"
+                                >
+                                    <i class="bi bi-search mr-1"></i> Generate
+                                </button>
+                                <button
+                                    type="button"
+                                    @click="resetFilter"
+                                    class="flex items-center justify-center text-md rounded-lg border border-gray-300 px-4 py-2 text-white-700 bg-red-700 hover:bg-red-400"
+                                >
+                                    Reset
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <Link :href="createPurchase().url" class="text-end"><button class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">Add New Purchase</button></Link>
+
+            <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
                 <table class="min-w-full border-collapse text-left text-sm">
                     <thead class="sticky top-0 bg-blue-900 text-gray-100 text-bold">
                         <tr>
@@ -105,7 +221,7 @@ function confirmDelete(id:any) {
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         <tr v-if="!props.vouchers.data || props.vouchers.data.length === 0">
-                            <td colspan="8" class="text-center py-4 text-red-600 font-medium">
+                            <td colspan="9" class="text-center py-4 text-red-600 font-medium">
                                ⚠️ No data found
                             </td>
                         </tr>
@@ -168,7 +284,6 @@ function confirmDelete(id:any) {
                                 >
                                     {{ voucher.payment_type }}
                                 </span>
-
                             </td>
 
                             <td class="px-4 py-2 border">

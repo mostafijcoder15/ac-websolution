@@ -103,9 +103,9 @@ class PayrollJournalService
     {
         $net         = round((float) $detail->net_salary, 2);
         $tax         = round((float) $detail->income_tax, 2);
-        $pfEmployee  = round((float) $detail->provident_fund_employee, 2);
-        $pfEmployer  = round((float) $detail->provident_fund_employer, 2);
-        $totalPf     = $pfEmployee + $pfEmployer;
+        //$pfEmployee  = round((float) $detail->provident_fund_employee, 2);
+        //$pfEmployer  = round((float) $detail->provident_fund_employer, 2);
+       // $totalPf     = $pfEmployee + $pfEmployer;
 
         $lines = [];
 
@@ -144,36 +144,36 @@ class PayrollJournalService
         );
 
         // Create SECOND Journal Entry: PF Payment (if any)
-        $journalPf = null;
-        if ($totalPf > 0) {
-            $linesPf = [
-                // Dr. Staff Welfare Payable — PF Total clear
-                [
-                    'account_code' => '2500',
-                    'debit'        => $totalPf,
-                    'credit'       => 0,
-                    'remarks'      => "Staff Welfare Payment (PF) - {$detail->employee->name}",
-                ],
-                // Cr. Staff Welfare Bank — PF আলাদা bank এ জমা
-                [
-                    'account_code' => '1122',         // Staff Welfare Bank
-                    'debit'        => 0,
-                    'credit'       => $totalPf,
-                    'remarks'      => "IBBL-3672 Payment (PF) - {$detail->employee->name}",
-                ],
-            ];
+        // $journalPf = null;
+        // if ($totalPf > 0) {
+        //     $linesPf = [
+        //         // Dr. Staff Welfare Payable — PF Total clear
+        //         [
+        //             'account_code' => '2500',
+        //             'debit'        => $totalPf,
+        //             'credit'       => 0,
+        //             'remarks'      => "Staff Welfare Payment (PF) - {$detail->employee->name}",
+        //         ],
+        //         // Cr. Staff Welfare Bank — PF আলাদা bank এ জমা
+        //         [
+        //             'account_code' => '1122',         // Staff Welfare Bank
+        //             'debit'        => 0,
+        //             'credit'       => $totalPf,
+        //             'remarks'      => "IBBL-3672 Payment (PF) - {$detail->employee->name}",
+        //         ],
+        //     ];
 
-            $journalPf = $this->journalService->createEntry(
-                transactionType: 'payment',
-                description: "PF Payment - {$detail->employee->name} - {$detail->payrollMonth->month_label}",
-                lines: $linesPf
-            );
-        }
+        //     $journalPf = $this->journalService->createEntry(
+        //         transactionType: 'payment',
+        //         description: "PF Payment - {$detail->employee->name} - {$detail->payrollMonth->month_label}",
+        //         lines: $linesPf
+        //     );
+        // }
 
         // Save both journal entries
         $detail->update([
             'payment_journal_entry_id' => $journalSalary->id,
-            'pf_payment_journal_entry_id' => $journalPf?->id,  // nullable
+           // 'pf_payment_journal_entry_id' => $journalPf?->id,  // nullable
         ]);
 
         return $journalSalary;
@@ -200,9 +200,9 @@ class PayrollJournalService
 
         $totalNet        = round($details->sum('net_salary'), 2);
         $totalTax        = round($details->sum('income_tax'), 2);
-        $totalPfEmployee = round($details->sum('provident_fund_employee'), 2);
-        $totalPfEmployer = round($details->sum('provident_fund_employer'), 2);
-        $totalPf         = $totalPfEmployee + $totalPfEmployer;
+        //$totalPfEmployee = round($details->sum('provident_fund_employee'), 2);
+        //$totalPfEmployer = round($details->sum('provident_fund_employer'), 2);
+        //$totalPf         = $totalPfEmployee + $totalPfEmployer;
         $count           = $details->count();
 
         // ==================== ENTRY A: SALARY + TAX ====================
@@ -242,39 +242,39 @@ class PayrollJournalService
         );
 
         // ==================== ENTRY B: PF PAYMENT ====================
-        $journalPf = null;
-        if ($totalPf > 0) {
-            $linesPf = [
-                // Dr. Staff Welfare Payable
-                [
-                    'account_code' => '2500',
-                    'debit'        => $totalPf,
-                    'credit'       => 0,
-                    'remarks'      => "Staff Welfare Payment - {$payroll->month_label} ({$count} employees)",
-                ],
-                // Cr. Staff Welfare Bank — PF আলাদা bank
-                [
-                    'account_code' => '1122',         // Staff Welfare Bank
-                    'debit'        => 0,
-                    'credit'       => $totalPf,
-                    'remarks'      => "IBBL-3672 PF Payment - {$payroll->month_label}",
-                ],
-            ];
+        // $journalPf = null;
+        // if ($totalPf > 0) {
+        //     $linesPf = [
+        //         // Dr. Staff Welfare Payable
+        //         [
+        //             'account_code' => '2500',
+        //             'debit'        => $totalPf,
+        //             'credit'       => 0,
+        //             'remarks'      => "Staff Welfare Payment - {$payroll->month_label} ({$count} employees)",
+        //         ],
+        //         // Cr. Staff Welfare Bank — PF আলাদা bank
+        //         [
+        //             'account_code' => '1122',         // Staff Welfare Bank
+        //             'debit'        => 0,
+        //             'credit'       => $totalPf,
+        //             'remarks'      => "IBBL-3672 PF Payment - {$payroll->month_label}",
+        //         ],
+        //     ];
 
-            $journalPf = $this->journalService->createEntry(
-                transactionType: 'payment',
-                description: "Bulk PF Payment - {$payroll->month_label}",
-                lines: $linesPf,
-                voucherNo: 'BULK-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT) . '-PF-' . now()->format('His')
-            );
-        }
+        //     $journalPf = $this->journalService->createEntry(
+        //         transactionType: 'payment',
+        //         description: "Bulk PF Payment - {$payroll->month_label}",
+        //         lines: $linesPf,
+        //         voucherNo: 'BULK-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT) . '-PF-' . now()->format('His')
+        //     );
+        // }
 
         // Update all details with both journal entries
         $payroll->payrollDetails()
             ->whereIn('id', $detailIds)
             ->update([
                 'payment_journal_entry_id' => $journalSalary->id,
-                'pf_payment_journal_entry_id' => $journalPf?->id,
+                //'pf_payment_journal_entry_id' => $journalPf?->id,
             ]);
 
         return $journalSalary;  // Return salary entry as primary

@@ -26,7 +26,7 @@ class PurchaseVoucherController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
         $vouchers = PurchaseVoucher::query()
             ->with([
@@ -36,11 +36,35 @@ class PurchaseVoucherController extends Controller
                 'branch:id,name,account_holder_type,account_type,bank_account_no'
                 ])
             ->withCount('purchaseDetails')
+            ->when($request->filled('voucher_no'), fn($q) =>
+                $q->where('voucher_no', 'like', "%{$request->voucher_no}%")
+            )
+            ->when($request->filled('date_from'), fn($q) =>
+                $q->whereDate('voucher_date', '>=', $request->date_from)
+            )
+            ->when($request->filled('date_to'), fn($q) =>
+                $q->whereDate('voucher_date', '<=', $request->date_to)
+            )
+            ->when($request->filled('payment_type'), fn($q) =>
+                $q->where('payment_type', $request->payment_type)
+            )
+            ->when($request->filled('status'), fn($q) =>
+                $q->where('status', $request->status)
+            )
             ->latest('id')
-            ->paginate(40);
+            ->paginate(40)
+            ->withQueryString();
+
+        $paymentTypes = PurchaseVoucher::select('payment_type')
+            ->distinct()
+            ->whereNotNull('payment_type')
+            ->orderBy('payment_type')
+            ->pluck('payment_type');
 
         return Inertia::render('purchase/PurchaseVoucherList', [
-            'vouchers'=> $vouchers
+            'vouchers' => $vouchers,
+            'paymentTypes' => $paymentTypes,
+            'filters' => $request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status']),
         ]);
     }
 

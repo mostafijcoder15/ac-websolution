@@ -394,13 +394,13 @@
                                 @if ($item['value'] > 0)
                                     <tr>
                                         <td class="line-label">{{ $item['label'] }}</td>
-                                        <td class="line-value">৳ {{ $formatAmount($item['value']) }}</td>
+                                        <td class="line-value"> {{ $formatAmount($item['value']) }}</td>
                                     </tr>
                                 @endif
                             @endforeach
                             <tr class="total-row total-earn">
                                 <td>Total Earnings</td>
-                                <td class="line-value">৳ {{ $formatAmount($detail->gross_salary) }}</td>
+                                <td class="line-value">BDT {{ $formatAmount($detail->gross_salary) }}</td>
                             </tr>
                         </table>
                     </td>
@@ -414,14 +414,14 @@
                                     <tr>
                                         <td class="line-label">{{ $item['label'] }}</td>
                                         <td class="line-value {{ $item['value'] > 0 ? 'ded-value-pos' : 'ded-value-zero' }}">
-                                            ৳ {{ $formatAmount($item['value']) }}
+                                             {{ $formatAmount($item['value']) }}
                                         </td>
                                     </tr>
                                 @endif
                             @endforeach
                             <tr class="total-row total-ded">
                                 <td>Total Deductions</td>
-                                <td class="line-value">৳ {{ $formatAmount($detail->total_deduction) }}</td>
+                                <td class="line-value">BDT {{ $formatAmount($detail->total_deduction) }}</td>
                             </tr>
                         </table>
                     </td>
@@ -436,12 +436,12 @@
                     <td style="width: 60%;">
                         <div class="net-salary-label">Net Salary Payable</div>
                         <div class="net-salary-sub">
-                            Gross ৳{{ $formatAmount($detail->gross_salary) }}
-                            − Deduction ৳{{ $formatAmount($detail->total_deduction) }}
+                            Gross BDT{{ $formatAmount($detail->gross_salary) }}
+                            - Deduction BDT{{ $formatAmount($detail->total_deduction) }}
                         </div>
                     </td>
                     <td style="width: 40%;">
-                        <div class="net-salary-amount">৳ {{ $formatAmount($detail->net_salary) }}</div>
+                        <div class="net-salary-amount">BDT {{ $formatAmount($detail->net_salary) }}</div>
                     </td>
                 </tr>
             </table>

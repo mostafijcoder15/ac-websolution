@@ -341,6 +341,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::get('/payroll-report', [PayrollReportController::class, 'index'])->name('payroll-report.report');
+    Route::get('/payroll-report/tax-pdf', [PayrollReportController::class, 'downloadTaxPdf'])->name('payroll-report.tax-pdf');
+    Route::get('/payroll-report/employee/{employeeId}/tax-pdf', [PayrollReportController::class, 'downloadEmployeeTaxPdf'])->name('payroll-report.employee-tax-pdf');
+    Route::get('/payroll-report/pf-pdf', [PayrollReportController::class, 'downloadPfPdf'])->name('payroll-report.pf-pdf');
+    Route::get('/payroll-report/employee/{employeeId}/pf-pdf', [PayrollReportController::class, 'downloadEmployeePfPdf'])->name('payroll-report.employee-pf-pdf');
 
 });
 

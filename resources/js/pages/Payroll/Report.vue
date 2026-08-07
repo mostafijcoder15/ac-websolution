@@ -15,13 +15,15 @@ const props = defineProps({
     yearSummary:    Array,
     months:         Object,
     employeeSummary:Object,
+    employeeTax:    Object,
+    employeePf:     Object,
     details:        Object,
     departments:    Array,
     availableYears: Array,
 })
 
 // ─── Filter State ─────────────────────────────────────────────────
-const activeTab      = ref<'monthly' | 'employee' | 'detail'>('monthly')
+const activeTab      = ref<'monthly' | 'employee' | 'tax' | 'pf' | 'detail'>('monthly')
 const filterYear     = ref(props.filters?.year ?? '')
 const filterMonth    = ref(props.filters?.month ?? '')
 const filterDept     = ref(props.filters?.department_id ?? '')
@@ -90,6 +92,15 @@ function applyFilter() {
         },
     })
 }
+
+// ─── Active filters for PDF download ────────────────────────────
+const activeFilters = computed(() => ({
+    year:           filterYear.value   || undefined,
+    month:          filterMonth.value  || undefined,
+    department_id:  filterDept.value   || undefined,
+    payment_status: filterStatus.value || undefined,
+    search:         filterSearch.value || undefined,
+}))
 
 function resetFilter() {
     filterYear.value   = ''
@@ -259,6 +270,20 @@ function payStatusClass(status) {
                         : 'text-gray-500 hover:text-gray-700'">
                     Employee Wise Total
                 </button>
+                <button @click="activeTab = 'tax'"
+                        class="px-4 py-1.5 text-sm rounded-md transition font-medium"
+                        :class="activeTab === 'tax'
+                            ? 'bg-white text-blue-900 shadow'
+                            : 'text-gray-500 hover:text-gray-700'">
+                    Employee wise Tax Report
+                </button>
+                <button @click="activeTab = 'pf'"
+                        class="px-4 py-1.5 text-sm rounded-md transition font-medium"
+                        :class="activeTab === 'pf'
+                            ? 'bg-white text-blue-900 shadow'
+                            : 'text-gray-500 hover:text-gray-700'">
+                    Employee wise PF Report
+                </button>
                 <button @click="activeTab = 'detail'"
                         class="px-4 py-1.5 text-sm rounded-md transition font-medium"
                         :class="activeTab === 'detail'
@@ -393,7 +418,7 @@ function payStatusClass(status) {
                             <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Months Paid</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500">Total Gross</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-red-500">Total Deduction</th>
-                            <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-500">Total PF (Emp)</th>
+                            <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-500">Total PF (Emp+Com)</th>
                             <!-- ✅ নতুন কলাম -->
                             <th class="px-4 py-3 text-right text-xs font-semibold text-orange-600">Total Income Tax</th>
                             <th class="px-4 py-3 text-right text-xs font-semibold text-green-600">Total Net Pay</th>
@@ -409,7 +434,7 @@ function payStatusClass(status) {
                             <td class="px-4 py-3 text-center text-gray-600">{{ e.months_count }}</td>
                             <td class="px-4 py-3 text-right text-gray-700">৳ {{ formatAmount(e.total_gross) }}</td>
                             <td class="px-4 py-3 text-right text-red-500">৳ {{ formatAmount(e.total_deduction) }}</td>
-                            <td class="px-4 py-3 text-right text-indigo-600">৳ {{ formatAmount(e.total_pf_employee) }}</td>
+                            <td class="px-4 py-3 text-right text-indigo-600">৳ {{ formatAmount(parseFloat(e.total_pf_employee || 0) + parseFloat(e.total_pf_employer || 0)) }}</td>
                             <!-- ✅ Income Tax cell — controller থেকে e.total_income_tax আসতে হবে -->
                             <td class="px-4 py-3 text-right text-orange-600">৳ {{ formatAmount(e.total_income_tax) }}</td>
                             <td class="px-4 py-3 text-right font-semibold text-green-700">৳ {{ formatAmount(e.total_net) }}</td>
@@ -427,6 +452,181 @@ function payStatusClass(status) {
                         class="px-3 py-1 text-sm rounded border transition"
                         :class="link.active ? 'bg-blue-900 text-white border-blue-900' : 'text-gray-600 border-gray-200 hover:bg-gray-50'"
                         v-html="link.label"/>
+                </div>
+            </div>
+
+            <!-- ── Employee wise Tax Report Tab ────────────────── -->
+            <div v-if="activeTab === 'tax'" class="bg-white rounded-xl border shadow-sm overflow-hidden">
+                <!-- Filter hint + PDF -->
+                <div class="px-4 py-2 bg-orange-50 border-b border-orange-100 text-xs text-orange-700 flex items-center justify-between">
+                    <span>
+                        Filtered by: <span class="font-semibold">Name</span> (Search box)
+                        <template v-if="filterYear"> & <span class="font-semibold">Year {{ filterYear }}</span></template>
+                        <template v-else> & <span class="font-semibold">All Years</span></template>
+                    </span>
+                    <a :href="route('payroll-report.tax-pdf', activeFilters)"
+                       class="px-3 py-1 bg-orange-600 text-white rounded hover:bg-orange-700 font-semibold text-xs">
+                        ⬇ Download PDF
+                    </a>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm min-w-[900px]">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Employee</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Department</th>
+                                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Months</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500">Total Gross</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-orange-600">Total Income Tax</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-green-600">Paid Tax</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-red-500">Unpaid Tax</th>
+                                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="t in employeeTax?.data ?? []" :key="t.employee_id" class="border-t hover:bg-gray-50 transition">
+                                <td class="px-4 py-3">
+                                    <p class="font-medium text-gray-800">{{ t.employee_name }}</p>
+                                    <p class="text-xs text-gray-400 font-mono">{{ t.employee_code }}</p>
+                                </td>
+                                <td class="px-4 py-3 text-gray-500 text-xs">{{ t.department_name ?? '—' }}</td>
+                                <td class="px-4 py-3 text-center text-gray-600">{{ t.months_count }}</td>
+                                <td class="px-4 py-3 text-right text-gray-700">৳ {{ formatAmount(t.total_gross) }}</td>
+                                <td class="px-4 py-3 text-right font-semibold text-orange-600">৳ {{ formatAmount(t.total_income_tax) }}</td>
+                                <td class="px-4 py-3 text-right text-green-600">৳ {{ formatAmount(t.paid_tax) }}</td>
+                                <td class="px-4 py-3 text-right text-red-500">৳ {{ formatAmount(t.unpaid_tax) }}</td>
+                                <td class="px-4 py-3 text-center">
+                                    <a :href="route('payroll-report.employee-tax-pdf', { employeeId: t.employee_id, ...activeFilters })"
+                                       class="inline-flex items-center px-3 py-1 bg-orange-600 text-white rounded hover:bg-orange-700 font-semibold text-xs whitespace-nowrap">
+                                        ⬇ PDF
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr v-if="!employeeTax?.data?.length">
+                                <td colspan="8" class="px-4 py-8 text-center text-gray-400">No records found</td>
+                            </tr>
+                        </tbody>
+                        <tfoot v-if="employeeTax?.data?.length" class="bg-orange-50 border-t-2 border-orange-200">
+                            <tr>
+                                <td colspan="3" class="px-4 py-3 font-semibold text-gray-700">Page Total</td>
+                                <td class="px-4 py-3 text-right font-semibold text-gray-700">
+                                    ৳ {{ formatAmount(employeeTax.data.reduce((s, t) => s + parseFloat(t.total_gross || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-orange-600">
+                                    ৳ {{ formatAmount(employeeTax.data.reduce((s, t) => s + parseFloat(t.total_income_tax || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-green-600">
+                                    ৳ {{ formatAmount(employeeTax.data.reduce((s, t) => s + parseFloat(t.paid_tax || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-red-500">
+                                    ৳ {{ formatAmount(employeeTax.data.reduce((s, t) => s + parseFloat(t.unpaid_tax || 0), 0)) }}
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Pagination -->
+                <div v-if="employeeTax?.last_page > 1" class="flex justify-center gap-1 p-4 border-t">
+                    <Link v-for="link in employeeTax.links" :key="link.label"
+                          :href="link.url ?? '#'"
+                          class="px-3 py-1 text-sm rounded border transition"
+                          :class="link.active
+                              ? 'bg-blue-900 text-white border-blue-900'
+                              : 'text-gray-600 border-gray-200 hover:bg-gray-50'"
+                          v-html="link.label"/>
+                </div>
+            </div>
+
+            <!-- ── Employee wise PF Report Tab ─────────────────── -->
+            <div v-if="activeTab === 'pf'" class="bg-white rounded-xl border shadow-sm overflow-hidden">
+                <div class="px-4 py-2 bg-indigo-50 border-b border-indigo-100 text-xs text-indigo-700 flex items-center justify-between">
+                    <span>
+                        Filtered by: <span class="font-semibold">Name</span> (Search box)
+                        <template v-if="filterYear"> & <span class="font-semibold">Year {{ filterYear }}</span></template>
+                        <template v-else> & <span class="font-semibold">All Years</span></template>
+                    </span>
+                    <a :href="route('payroll-report.pf-pdf', activeFilters)"
+                       class="px-3 py-1 bg-indigo-600 text-white rounded hover:bg-indigo-700 font-semibold text-xs">
+                        ⬇ Download PDF
+                    </a>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm min-w-[950px]">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Employee</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500">Department</th>
+                                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Months</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500">Total Gross</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-600">PF (Employee)</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-600">PF (Company)</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-indigo-700">Total PF</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-green-600">Paid</th>
+                                <th class="px-4 py-3 text-right text-xs font-semibold text-red-500">Unpaid</th>
+                                <th class="px-4 py-3 text-center text-xs font-semibold text-gray-500">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="p in employeePf?.data ?? []" :key="p.employee_id" class="border-t hover:bg-gray-50 transition">
+                                <td class="px-4 py-3">
+                                    <p class="font-medium text-gray-800">{{ p.employee_name }}</p>
+                                    <p class="text-xs text-gray-400 font-mono">{{ p.employee_code }}</p>
+                                </td>
+                                <td class="px-4 py-3 text-gray-500 text-xs">{{ p.department_name ?? '—' }}</td>
+                                <td class="px-4 py-3 text-center text-gray-600">{{ p.months_count }}</td>
+                                <td class="px-4 py-3 text-right text-gray-700">৳ {{ formatAmount(p.total_gross) }}</td>
+                                <td class="px-4 py-3 text-right text-indigo-600">৳ {{ formatAmount(p.total_pf_employee) }}</td>
+                                <td class="px-4 py-3 text-right text-indigo-600">৳ {{ formatAmount(p.total_pf_employer) }}</td>
+                                <td class="px-4 py-3 text-right font-semibold text-indigo-700">৳ {{ formatAmount(p.total_pf) }}</td>
+                                <td class="px-4 py-3 text-right text-green-600">৳ {{ formatAmount(p.paid_pf) }}</td>
+                                <td class="px-4 py-3 text-right text-red-500">৳ {{ formatAmount(p.unpaid_pf) }}</td>
+                                <td class="px-4 py-3 text-center">
+                                    <a :href="route('payroll-report.employee-pf-pdf', { employeeId: p.employee_id, ...activeFilters })"
+                                       class="inline-flex items-center px-3 py-1 bg-indigo-600 text-white rounded hover:bg-indigo-700 font-semibold text-xs whitespace-nowrap">
+                                        ⬇ PDF
+                                    </a>
+                                </td>
+                            </tr>
+                            <tr v-if="!employeePf?.data?.length">
+                                <td colspan="10" class="px-4 py-8 text-center text-gray-400">No records found</td>
+                            </tr>
+                        </tbody>
+                        <tfoot v-if="employeePf?.data?.length" class="bg-indigo-50 border-t-2 border-indigo-200">
+                            <tr>
+                                <td colspan="3" class="px-4 py-3 font-semibold text-gray-700">Page Total</td>
+                                <td class="px-4 py-3 text-right font-semibold text-gray-700">
+                                    ৳ {{ formatAmount(employeePf.data.reduce((s, p) => s + parseFloat(p.total_gross || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-indigo-600">
+                                    ৳ {{ formatAmount(employeePf.data.reduce((s, p) => s + parseFloat(p.total_pf_employee || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-indigo-600">
+                                    ৳ {{ formatAmount(employeePf.data.reduce((s, p) => s + parseFloat(p.total_pf_employer || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-indigo-700">
+                                    ৳ {{ formatAmount(employeePf.data.reduce((s, p) => s + parseFloat(p.total_pf || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-green-600">
+                                    ৳ {{ formatAmount(employeePf.data.reduce((s, p) => s + parseFloat(p.paid_pf || 0), 0)) }}
+                                </td>
+                                <td class="px-4 py-3 text-right font-semibold text-red-500">
+                                    ৳ {{ formatAmount(employeePf.data.reduce((s, p) => s + parseFloat(p.unpaid_pf || 0), 0)) }}
+                                </td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <div v-if="employeePf?.last_page > 1" class="flex justify-center gap-1 p-4 border-t">
+                    <Link v-for="link in employeePf.links" :key="link.label"
+                          :href="link.url ?? '#'"
+                          class="px-3 py-1 text-sm rounded border transition"
+                          :class="link.active
+                              ? 'bg-blue-900 text-white border-blue-900'
+                              : 'text-gray-600 border-gray-200 hover:bg-gray-50'"
+                          v-html="link.label"/>
                 </div>
             </div>
 
