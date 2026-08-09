@@ -81,10 +81,10 @@ class PayrollJournalService
         }
 
         $journal = $this->journalService->createEntry(
-            transactionType: 'payment',
+            transactionType: 'approved',
             description: "Payroll Approval - {$payroll->month_label}",
             lines: $lines,
-            voucherNo: 'PAY-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT)
+            voucherNo: 'JV-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT)
         );
 
         // payroll_months এ journal_entry_id save করুন
@@ -140,7 +140,8 @@ class PayrollJournalService
         $journalSalary = $this->journalService->createEntry(
             transactionType: 'payment',
             description: "Salary Payment - {$detail->employee->name} - {$detail->payrollMonth->month_label}",
-            lines: $lines
+            lines: $lines,
+            voucherNo: 'PAY-' . $detail->year . str_pad($detail->month, 2, '0', STR_PAD_LEFT) . '-SAL-' . now()->format('His')
         );
 
         // Create SECOND Journal Entry: PF Payment (if any)
@@ -238,7 +239,7 @@ class PayrollJournalService
             transactionType: 'payment',
             description: "Bulk Salary Payment - {$payroll->month_label}",
             lines: $lines,
-            voucherNo: 'BULK-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT) . '-SAL-' . now()->format('His')
+            voucherNo: 'PAY-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT) . '-SAL-' . now()->format('His')
         );
 
         // ==================== ENTRY B: PF PAYMENT ====================

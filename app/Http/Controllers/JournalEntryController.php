@@ -12,6 +12,7 @@ use Carbon\Carbon;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
 use App\Models\ChartOfAccount;
+use App\Http\Controllers\JournalNoGenerator;
 
 
 class JournalEntryController extends Controller
@@ -111,19 +112,7 @@ class JournalEntryController extends Controller
 
     private function generateJournalNo()
     {
-        $lastVoucher = JournalEntry::orderBy('voucher_no','desc')->value('voucher_no');
-
-        if ($lastVoucher) {
-
-            $lastNumber = (int) substr($lastVoucher, -4);
-            $newNumber  = $lastNumber + 1;
-
-        } else {
-
-            $newNumber = 1;
-        }
-
-        return 'JV-' . date('Y') . '-' . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+        return JournalNoGenerator::generate('JV');
     }
 
     /**

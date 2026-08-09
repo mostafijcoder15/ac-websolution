@@ -95,6 +95,7 @@ const transactionTypeCycleLabel = (cycle) => {
   if (cycle === 'purchase') return 'Purchase'
   if (cycle === 'payment') return 'Payment'
   if (cycle === 'receipt') return 'Receipt'
+  if (cycle === 'approved') return 'Approval'
   return '-'
 }
 
@@ -286,7 +287,8 @@ onBeforeUnmount(() => {
                                         'border-blue-200 bg-blue-50 text-blue-700': journal.transaction_type === 'sale',
                                         'border-purple-200 bg-purple-50 text-purple-700': journal.transaction_type === 'purchase',
                                         'border-green-200 bg-green-50 text-green-700': journal.transaction_type === 'receipt',
-                                        'border-red-200 bg-red-50 text-red-700': journal.transaction_type === 'payment'
+                                        'border-red-200 bg-red-50 text-red-700': journal.transaction_type === 'payment',
+                                        'border-orange-200 bg-orange-50 text-orange-700': journal.transaction_type === 'approved'
                                     }"> {{ transactionTypeCycleLabel(journal.transaction_type) }}
 
                                 </span>

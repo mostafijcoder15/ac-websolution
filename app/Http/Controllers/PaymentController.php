@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 use App\Models\ChartOfAccount;
+use App\Http\Controllers\JournalNoGenerator;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
 use App\Models\Client;
@@ -198,23 +199,7 @@ class PaymentController extends Controller
 
     private function generateJournalNo()
     {
-        do {
-            $lastVoucher = JournalEntry::lockForUpdate()
-                ->orderBy('id', 'desc')
-                ->value('voucher_no');
-
-            if ($lastVoucher) {
-                $lastNumber = (int) substr($lastVoucher, -4);
-                $newNumber  = $lastNumber + 1;
-            } else {
-                $newNumber = 1;
-            }
-
-            $voucherNo = 'JV-' . date('Y') . '-' . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
-
-        } while (JournalEntry::where('voucher_no', $voucherNo)->exists());
-
-        return $voucherNo;
+        return JournalNoGenerator::generate('JV');
     }
 
     /**

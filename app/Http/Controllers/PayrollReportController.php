@@ -24,7 +24,7 @@ class PayrollReportController extends Controller
                 COUNT(*) as total_months,
                 SUM(COALESCE((SELECT SUM(gross_salary) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_gross,
                 SUM(COALESCE((SELECT SUM(net_salary) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_net,
-                SUM(COALESCE((SELECT SUM(provident_fund_employee) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_pf,
+                SUM(COALESCE((SELECT SUM(provident_fund_employee + provident_fund_employer) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_pf,
                 SUM(COALESCE((SELECT SUM(income_tax) FROM payroll_details WHERE payroll_month_id = payroll_months.id), 0)) as total_income_tax
             ')
             ->when($request->filled('year'), fn($q) => $q->where('year', $request->year))

@@ -13,6 +13,7 @@ use App\Models\Service;
 use App\Models\Client;
 use App\Models\Vendor;
 use App\Models\Bank;
+use App\Http\Controllers\JournalNoGenerator;
 use App\Models\BankBranch;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
@@ -132,19 +133,7 @@ class SalesController extends Controller
 
      private function generateJournalNo()
     {
-        $lastVoucher = JournalEntry::orderBy('voucher_no','desc')->value('voucher_no');
-
-        if ($lastVoucher) {
-
-            $lastNumber = (int) substr($lastVoucher, -4);
-            $newNumber  = $lastNumber + 1;
-
-        } else {
-
-            $newNumber = 1;
-        }
-
-        return 'INV-' . date('Y') . '-' . str_pad($newNumber, 4, '0', STR_PAD_LEFT);
+        return JournalNoGenerator::generate('INV');
     }
 
     /**

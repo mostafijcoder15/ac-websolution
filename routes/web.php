@@ -128,6 +128,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
 
     Route::get('/client-outstanding', [ClientStatementController::class, 'index'])->name('clientOutstanding');
+    Route::get('/client-outstanding/pdf', [ClientStatementController::class, 'downloadPdf'])->name('client-outstanding.pdf');
     Route::get('/client-statement/{client}', [ClientStatementController::class, 'show'])->name('clientStatement');
     Route::match(['put', 'post'],'/client-statement/update/{id}', [ClientStatementController::class, 'updateClient'])->name('client-statement.update');
     Route::put('/client-statement/{client}/update-note', [ClientStatementController::class, 'updateNote'])

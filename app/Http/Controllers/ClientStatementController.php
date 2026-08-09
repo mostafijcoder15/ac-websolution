@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Client;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\Storage;
@@ -92,6 +93,63 @@ class ClientStatementController extends Controller
                 'total_due_amount'     => $totalDueAmount,
             ]
         ]);
+    }
+
+    /**
+     * Download Client Outstanding report as PDF
+     */
+    public function downloadPdf(Request $request)
+    {
+        $query = Client::with(['invoices.payments'])->whereHas('invoices');
+
+        if ($request->filled('client_id')) {
+            $query->where('id', $request->client_id);
+        }
+
+        if ($request->filled('search')) {
+            $query->where(function ($q) use ($request) {
+                $q->where('name', 'like', '%' . $request->search . '%')
+                    ->orWhere('phone', 'like', '%' . $request->search . '%')
+                    ->orWhere('email', 'like', '%' . $request->search . '%');
+            });
+        }
+
+        $clients = $query->orderBy('name')->get();
+
+        // Transform data same as index()
+        $rows = $clients->map(function ($client) {
+            $totalInvoice = $client->invoices->sum('total_amount');
+            $totalPaid = $client->invoices->sum(fn($inv) => $inv->payments->sum('amount'));
+            return [
+                'id'           => $client->id,
+                'name'         => $client->name,
+                'email'        => $client->email,
+                'phone'        => $client->phone,
+                'client_type'  => $client->client_type,
+                'total_invoice'=> $totalInvoice,
+                'total_paid'   => $totalPaid,
+                'total_due'    => $totalInvoice - $totalPaid,
+            ];
+        });
+
+        $summary = [
+            'total_invoice_amount' => $rows->sum('total_invoice'),
+            'total_paid_amount'    => $rows->sum('total_paid'),
+            'total_due_amount'     => $rows->sum('total_due'),
+        ];
+
+        $clientName = $clients->count() === 1 ? $clients->first()->name : null;
+
+        $pdf = Pdf::loadView('pdf.client-outstanding', [
+            'rows' => $rows,
+            'summary' => $summary,
+            'filters' => $request->only(['search', 'client_id']),
+            'clientName' => $clientName,
+            'generatedAt' => now()->format('d M Y, h:i A'),
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'client-outstanding-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
     }
 
     /**

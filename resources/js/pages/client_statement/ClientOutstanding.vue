@@ -7,7 +7,7 @@ import { type BreadcrumbItem } from '@/types';
 import type { Paginator } from '@/types/pagination';
 
 import { Head, Link, router, usePage, useForm} from '@inertiajs/vue3';
-import { Eye } from 'lucide-vue-next'
+import { Eye, FileDown } from 'lucide-vue-next'
 // import { route } from 'ziggy-js';
 
 const page = usePage();
@@ -171,6 +171,12 @@ function reset() {
                 <h2 class="text-xl font-bold text-gray-800 tracking-wide">
                     🏦 Client Report
                 </h2>
+                <div class="ml-auto">
+                    <a :href="route('client-outstanding.pdf', { search: form.search, client_id: form.client_id })"
+                       class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white font-semibold rounded-lg shadow hover:bg-green-700 text-sm">
+                        <FileDown class="w-4 h-4" /> Download PDF
+                    </a>
+                </div>
             </div>
             <!-- <Link :href="`client/create`" class="text-end "><button class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">Add Client</button></Link> -->
              <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">

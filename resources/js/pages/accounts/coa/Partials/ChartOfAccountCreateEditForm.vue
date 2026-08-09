@@ -1,73 +1,71 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3'
-import { watch, computed } from 'vue'
-import Treeselect from '@zanmato/vue3-treeselect'
+import { useForm } from '@inertiajs/vue3';
+import Treeselect from '@zanmato/vue3-treeselect';
+import { computed, watch } from 'vue';
 
-const emit = defineEmits(['success','close'])
+const emit = defineEmits(['success', 'close']);
 
 const props = defineProps({
     account: {
         type: Object,
-        default: null
+        default: null,
     },
     parents: {
         type: Array,
-        default: () => []
+        default: () => [],
     },
     isEdit: {
         type: Boolean,
-        default: false
-    }
-})
-
+        default: false,
+    },
+});
 
 /* -----------------------------
    Build Tree From Flat List
 --------------------------------*/
 function buildTree(list) {
-    const map = {}
-    const roots = []
+    const map = {};
+    const roots = [];
 
     // First pass
-    list.forEach(item => {
+    list.forEach((item) => {
         map[item.id] = {
             id: item.id,
             label: item.name,
             parent_id: item.parent_id,
-            children: []
-        }
-    })
+            children: [],
+        };
+    });
 
     // Second pass
-    list.forEach(item => {
+    list.forEach((item) => {
         if (item.parent_id && map[item.parent_id]) {
-            map[item.parent_id].children.push(map[item.id])
+            map[item.parent_id].children.push(map[item.id]);
         } else {
-            roots.push(map[item.id])
+            roots.push(map[item.id]);
         }
-    })
+    });
 
     // 🔥 Remove empty children arrays
     function cleanEmptyChildren(nodes) {
-        nodes.forEach(node => {
+        nodes.forEach((node) => {
             if (node.children.length === 0) {
-                delete node.children
+                delete node.children;
             } else {
-                cleanEmptyChildren(node.children)
+                cleanEmptyChildren(node.children);
             }
-        })
+        });
     }
 
-    cleanEmptyChildren(roots)
+    cleanEmptyChildren(roots);
 
-    return roots
+    return roots;
 }
 
 const treeOptions = computed(() => {
-    if (!props.parents) return []
-    return buildTree(props.parents)
-})
-
+    if (!props.parents) return [];
+    return buildTree(props.parents);
+});
 
 const form = useForm({
     account_code: '',
@@ -76,93 +74,87 @@ const form = useForm({
     account_category: '',
     parent_id: null,
     opening_balance: 0,
-    is_active: 1
-})
+    is_active: 1,
+});
 
 const categoryOptions = computed(() => {
     if (form.account_type === 'Income') {
-        return ['Revenue', 'Other']
+        return ['Revenue', 'Other'];
     }
 
     if (form.account_type === 'Expense') {
-        return ['COGS', 'Operating Expense', 'Other']
+        return ['COGS', 'Operating Expense', 'Other'];
     }
 
-    return ['Other']
-})
+    return ['Other'];
+});
 
 /* -----------------------------
    Watch Edit Mode
 --------------------------------*/
-watch(() => props.account, (acc) => {
-    if(acc){
-        form.account_code = acc.account_code
-        form.account_name = acc.account_name
-        form.account_type = acc.account_type
-        form.account_category = acc.account_category ?? ''
-        form.parent_id = acc.parent_id ?? null
-        form.opening_balance = acc.opening_balance
-        form.is_active = acc.is_active
+watch(
+    () => props.account,
+    (acc) => {
+        if (acc) {
+            form.account_code = acc.account_code;
+            form.account_name = acc.account_name;
+            form.account_type = acc.account_type;
+            form.account_category = acc.account_category ?? '';
+            form.parent_id = acc.parent_id ?? null;
+            form.opening_balance = acc.opening_balance;
+            form.is_active = acc.is_active;
+        } else {
+            form.reset({
+                parent_id: null,
+            });
+        }
+    },
+    { immediate: true },
+);
 
+watch(
+    () => form.account_type,
+    (type) => {
+        if (type === 'Income') {
+            form.account_category = 'Revenue';
+        } else if (type === 'Expense') {
+            form.account_category = 'Operating Expense';
+        } else {
+            form.account_category = '';
+        }
+    },
+);
 
+function submit() {
+    if (props.isEdit) {
+        form.put(`/chart-of-accounts/update/${props.account.id}`, {
+            onSuccess: () => {
+                emit('success');
+                emit('close');
+            },
+        });
     } else {
-        form.reset({
-            parent_id: null
-        })
-    }
-},{ immediate:true })
-
-watch(() => form.account_type, (type) => {
-
-    if (type === 'Income') {
-        form.account_category = 'Revenue'
-    }
-
-    else if (type === 'Expense') {
-        form.account_category = 'Operating Expense'
-    }
-
-    else {
-        form.account_category = ''
-    }
-})
-
-
-
-function submit(){
-    if(props.isEdit){
-        form.put(`/chart-of-accounts/update/${props.account.id}`,{
+        form.post('/chart-of-accounts/store', {
             onSuccess: () => {
-                emit('success')
-                emit('close')
-            }
-        })
-    }else{
-        form.post('/chart-of-accounts/store',{
-            onSuccess: () => {
-                emit('success')
-                emit('close')
-            }
-        })
+                emit('success');
+                emit('close');
+            },
+        });
     }
 }
 
 function closeModal() {
-  emit('close') // parent modal বন্ধ করবে
+    emit('close'); // parent modal বন্ধ করবে
 }
 </script>
 
 <template>
     <form @submit.prevent="submit" class="space-y-6">
-
         <!-- Basic Info -->
         <div class="grid grid-cols-2 gap-4">
-
             <!-- Account Code -->
             <div>
-                <label class="font-medium text-gray-700">
-                    Account Code <span class="text-red-500">*</span>
-                </label>
+                <label class="font-medium text-gray-700"> Account Code <span class="text-red-500">*</span> </label>
                 <input
                     v-model="form.account_code"
                     type="text"
@@ -174,9 +166,7 @@ function closeModal() {
 
             <!-- Account Name -->
             <div>
-                <label class="font-medium text-gray-700">
-                    Account Name <span class="text-red-500">*</span>
-                </label>
+                <label class="font-medium text-gray-700"> Account Name <span class="text-red-500">*</span> </label>
                 <input
                     v-model="form.account_name"
                     type="text"
@@ -189,10 +179,7 @@ function closeModal() {
             <!-- Account Type -->
             <div>
                 <label class="font-medium text-gray-700">Account Type <span class="text-red-500">*</span></label>
-                <select
-                    v-model="form.account_type" 
-                    class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
-                >
+                <select v-model="form.account_type" class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400">
                     <option value="">Select Type</option>
                     <option value="Asset">Asset</option>
                     <option value="Liability">Liability</option>
@@ -205,36 +192,30 @@ function closeModal() {
             <div>
                 <label class="font-medium text-gray-700">Parent Account</label>
                 <!-- Search -->
-                 <Treeselect
+                <Treeselect
                     v-model="form.parent_id"
                     :options="treeOptions"
                     :searchable="true"
                     :clearable="true"
+                    :append-to-body="true"
+                    :max-height="300"
+                    :z-index="9999"
                     placeholder="Select Parent Account"
-                    class="text-gray-900"
+                    class="journal-treeselect text-gray-900"
                 />
             </div>
-
         </div>
 
         <!-- Financial Info -->
         <div class="grid grid-cols-2 gap-4">
-
             <!-- Account Category -->
             <div>
                 <label class="font-medium text-gray-700">Account Category <span class="text-red-500">*</span></label>
 
-                <select
-                    v-model="form.account_category"
-                    class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900"
-                >
+                <select v-model="form.account_category" class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900">
                     <option value="">Select Category</option>
 
-                    <option
-                        v-for="cat in categoryOptions"
-                        :key="cat"
-                        :value="cat"
-                    >
+                    <option v-for="cat in categoryOptions" :key="cat" :value="cat">
                         {{ cat }}
                     </option>
                 </select>
@@ -256,10 +237,7 @@ function closeModal() {
             <!-- Status -->
             <div>
                 <label class="font-medium text-gray-700">Status<span class="text-red-500">*</span></label>
-                <select
-                    v-model="form.is_active"
-                    class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400"
-                >
+                <select v-model="form.is_active" class="w-full rounded-lg border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400">
                     <option value="1">Active</option>
                     <option value="0">Inactive</option>
                 </select>
@@ -267,19 +245,11 @@ function closeModal() {
         </div>
         <!-- Buttons -->
         <div class="flex justify-end gap-3">
-            <button
-                type="submit"
-                class="rounded-lg bg-blue-900 px-4 py-2 text-white"
-                :disabled="form.processing"
-            >
+            <button type="submit" class="rounded-lg bg-blue-900 px-4 py-2 text-white" :disabled="form.processing">
                 {{ isEdit ? 'Update Account' : 'Create Account' }}
             </button>
 
-            <button
-                type="button"
-                @click="closeModal"
-                class="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-100"
-            >
+            <button type="button" @click="closeModal" class="rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-100">
                 Cancel
             </button>
         </div>

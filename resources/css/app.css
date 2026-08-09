@@ -168,6 +168,81 @@
     .bg-color{
         background-color: #ffffff !important;
     }
+
+    /* ── vue3-treeselect dark-text fix ──────────────────── */
+    .vue3-treeselect__single-value,
+    .vue3-treeselect__multi-value-label,
+    .vue3-treeselect__placeholder,
+    .vue3-treeselect__input,
+    .vue3-treeselect__control--open .vue3-treeselect__single-value {
+        color: #111827 !important;
+    }
+
+    .vue3-treeselect__input {
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+    }
+
+    .vue3-treeselect__control--focused {
+        border-color: #6366f1 !important;
+        box-shadow: 0 0 0 1px #6366f1 !important;
+    }
+
+    /* Keep treeselect inline menu above table overflow (append-to-body disabled) */
+    td .vue3-treeselect,
+    .journal-treeselect {
+        position: relative;
+    }
+    td .vue3-treeselect .vue3-treeselect__menu-container,
+    .journal-treeselect .vue3-treeselect__menu-container {
+        position: absolute !important;
+        top: 100%;
+        left: 0;
+        right: 0;
+        z-index: 100;
+    }
+    td .vue3-treeselect .vue3-treeselect__menu,
+    .journal-treeselect .vue3-treeselect__menu {
+        border: 1px solid #c7d2fe;
+        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%);
+        max-height: 300px;
+        overflow-y: auto;
+    }
+    /* Prevent table overflow from clipping the dropdown */
+    table .vue3-treeselect,
+    table .journal-treeselect {
+        overflow: visible !important;
+    }
+
+    /* ── append-to-body mode ───────────────────────────── */
+    .vue3-treeselect--append-to-body {
+        z-index: 9999 !important;
+        position: absolute;
+    }
+    .vue3-treeselect--append-to-body .vue3-treeselect__menu {
+        border: 1px solid #c7d2fe !important;
+        box-shadow: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -2px rgb(0 0 0 / 10%) !important;
+        max-height: 300px;
+        overflow-y: auto;
+        z-index: 10000 !important;
+    }
+    .vue3-treeselect--append-to-body .vue3-treeselect__option,
+    .vue3-treeselect--append-to-body .vue3-treeselect__label,
+    .vue3-treeselect--append-to-body .vue3-treeselect__option-list-item {
+        color: #111827 !important;
+    }
+    .vue3-treeselect--append-to-body .vue3-treeselect__option--highlight {
+        background: #eef2ff !important;
+        color: #1e3a8a !important;
+    }
+    .vue3-treeselect--append-to-body .vue3-treeselect__option--selected {
+        background: #e0e7ff !important;
+        color: #1e3a8a !important;
+    }
+    .vue3-treeselect--append-to-body .vue3-treeselect__input {
+        color: #111827 !important;
+    }
 }
 
 
