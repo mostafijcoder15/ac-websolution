@@ -32,6 +32,18 @@ class PayrollService
         $employees = $query->get();
         $generated = 0;
 
+        // ✅ override এর key গুলো employee id (int) করে নিচ্ছি —
+        // request থেকে string key ("5") আসলেও array_key_exists ঠিকভাবে ম্যাচ করে
+        $pfOverrides = collect($pfOverrides)->mapWithKeys(
+            fn($value, $key) => [(int) $key => $value]
+        )->all();
+
+        // ✅ income tax ও numeric করে নিচ্ছি — key int, value float
+        // (miss হলে ?? 0 — অর্থাৎ Income Tax না দিলে default 0)
+        $incomeTaxes = collect($incomeTaxes)->mapWithKeys(
+            fn($value, $key) => [(int) $key => (float) ($value ?? 0)]
+        )->all();
+
         foreach ($employees as $employee) {
             // Already generated হলে skip
             $exists = PayrollDetail::where('payroll_month_id', $payrollMonth->id)

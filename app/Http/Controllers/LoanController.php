@@ -101,59 +101,10 @@ class LoanController extends Controller
      */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'loan_category' => 'required|in:institutional,personal,interest_free,working_capital',
-            'loan_sub_type' => 'nullable|in:bank,nbfi',
-
-            'bank_id'   => 'nullable|required_if:loan_sub_type,bank|exists:banks,id',
-            'nbfi_id'   => 'nullable|required_if:loan_sub_type,nbfi|exists:microfinance_institutes,id',
-            'investor_id' => 'nullable|required_if:loan_category,personal,interest_free,working_capital|exists:investors,id',
-
-            'loan_amount'   => 'required|numeric|min:1',
-            'interest_rate' => 'nullable|numeric|min:0',
-
-            'start_date' => 'required|date',
-            'end_date'   => 'nullable|date|after_or_equal:start_date',
-
-            'status' => 'required|boolean',
-        ]);
+        $validated = $request->validate($this->loanRules());
 
         /* ✅ Clean Data */
-        switch ($validated['loan_category']) {
-
-            case 'institutional':
-
-                if ($validated['loan_sub_type'] === 'bank') {
-                    $validated['nbfi_id'] = null;
-                    $validated['investor_id'] = null;
-                }
-
-                if ($validated['loan_sub_type'] === 'nbfi') {
-                    $validated['bank_id'] = null;
-                    $validated['investor_id'] = null;
-                }
-
-                break;
-
-            case 'personal':
-                $validated['bank_id'] = null;
-                $validated['nbfi_id'] = null;
-                $validated['loan_sub_type'] = null;
-                break;
-
-            case 'interest_free':
-                $validated['bank_id'] = null;
-                $validated['nbfi_id'] = null;
-                $validated['loan_sub_type'] = null;
-                $validated['interest_rate'] = 0;
-                break;
-
-            case 'working_capital':
-                $validated['bank_id'] = null;
-                $validated['nbfi_id'] = null;
-                $validated['loan_sub_type'] = null;
-                break;
-        }
+        $validated = $this->cleanLoanData($validated);
 
         Loan::create($validated);
 
@@ -168,59 +119,10 @@ class LoanController extends Controller
     {
         $loan = Loan::findOrFail($id);
 
-        $validated = $request->validate([
-            'loan_category' => 'required|in:institutional,personal,interest_free,working_capital',
-            'loan_sub_type' => 'nullable|in:bank,nbfi',
-
-            'bank_id'   => 'nullable|required_if:loan_sub_type,bank|exists:banks,id',
-            'nbfi_id'   => 'nullable|required_if:loan_sub_type,nbfi|exists:microfinance_institutes,id',
-            'investor_id' => 'nullable|required_if:loan_category,personal,interest_free,working_capital|exists:investors,id',
-
-            'loan_amount'   => 'required|numeric|min:1',
-            'interest_rate' => 'nullable|numeric|min:0',
-
-            'start_date' => 'required|date',
-            'end_date'   => 'nullable|date|after_or_equal:start_date',
-
-            'status' => 'required|boolean',
-        ]);
+        $validated = $request->validate($this->loanRules());
 
         /* ✅ Same Clean Logic */
-        switch ($validated['loan_category']) {
-
-            case 'institutional':
-
-                if ($validated['loan_sub_type'] === 'bank') {
-                    $validated['nbfi_id'] = null;
-                    $validated['investor_id'] = null;
-                }
-
-                if ($validated['loan_sub_type'] === 'nbfi') {
-                    $validated['bank_id'] = null;
-                    $validated['investor_id'] = null;
-                }
-
-                break;
-
-            case 'personal':
-                $validated['bank_id'] = null;
-                $validated['nbfi_id'] = null;
-                $validated['loan_sub_type'] = null;
-                break;
-
-            case 'interest_free':
-                $validated['bank_id'] = null;
-                $validated['nbfi_id'] = null;
-                $validated['loan_sub_type'] = null;
-                $validated['interest_rate'] = 0;
-                break;
-
-            case 'working_capital':
-                $validated['bank_id'] = null;
-                $validated['nbfi_id'] = null;
-                $validated['loan_sub_type'] = null;
-                break;
-        }
+        $validated = $this->cleanLoanData($validated);
 
         $loan->update($validated);
 
@@ -255,5 +157,66 @@ class LoanController extends Controller
 
         return redirect()->route('loan')
             ->with('success', 'Loan deleted successfully!');
+    }
+
+    private function loanRules(): array
+    {
+        return [
+            'loan_category' => 'required|in:institutional,personal,interest_free,working_capital',
+            // Sub-type only exists for institutional loans; previously this
+            // was `nullable` for every category, so an institutional loan
+            // with no sub-type passed validation and then hit the DB.
+            'loan_sub_type' => 'nullable|required_if:loan_category,institutional|in:bank,nbfi',
+
+            'bank_id'   => 'nullable|required_if:loan_sub_type,bank|exists:banks,id',
+            'nbfi_id'   => 'nullable|required_if:loan_sub_type,nbfi|exists:microfinance_institutes,id',
+            'investor_id' => 'nullable|required_if:loan_category,personal,interest_free,working_capital|exists:investors,id',
+
+            'loan_amount'   => 'required|numeric|min:1',
+            'interest_rate' => 'nullable|numeric|min:0',
+
+            'start_date' => 'required|date',
+            'end_date'   => 'nullable|date|after_or_equal:start_date',
+
+            'status' => 'required|boolean',
+        ];
+    }
+
+    private function cleanLoanData(array $validated): array
+    {
+        $subType = $validated['loan_sub_type'] ?? null;
+
+        switch ($validated['loan_category']) {
+            case 'institutional':
+                if ($subType === 'bank') {
+                    $validated['nbfi_id'] = null;
+                    $validated['investor_id'] = null;
+                } elseif ($subType === 'nbfi') {
+                    $validated['bank_id'] = null;
+                    $validated['investor_id'] = null;
+                }
+                break;
+
+            case 'personal':
+            case 'interest_free':
+            case 'working_capital':
+                // These categories are funded by an investor, not a
+                // bank/NBFI, so there is no sub-type. NULL is correct here
+                // and requires loans.loan_sub_type to be nullable in DB.
+                $validated['bank_id'] = null;
+                $validated['nbfi_id'] = null;
+                $validated['loan_sub_type'] = null;
+
+                if ($validated['loan_category'] === 'interest_free') {
+                    $validated['interest_rate'] = 0;
+                }
+                break;
+        }
+
+        // Personal loans have no interest input in the UI; the form sends ''
+        // (converted to null). Store 0 instead of NULL.
+        $validated['interest_rate'] = $validated['interest_rate'] ?? 0;
+
+        return $validated;
     }
 }

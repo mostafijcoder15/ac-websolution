@@ -5,14 +5,14 @@ import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
 import { Head, Link, router, useForm} from '@inertiajs/vue3';
-import { Edit, Trash2 } from 'lucide-vue-next'
+import { Trash2 } from 'lucide-vue-next'
 import dayjs from "dayjs";
 import flatpickr from 'flatpickr'
 
 
 const breadcrumbs: BreadcrumbItem[] = [
     {
-        title: 'Payment Report',
+        title: 'Receipt Report',
         href: paymentListRoute().url,
     },
 ];
@@ -122,7 +122,7 @@ onBeforeUnmount(() => {
 
 const showBankColumn = computed(() => {
   return props.payments.data.some(payment =>
-    ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque', 'Mobile Banking']
+    ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque', 'Mobile Banking', 'Remittance']
       .includes(payment.payment_method)
   )
 })
@@ -131,7 +131,7 @@ const showBankColumn = computed(() => {
 </script>
 
 <template>
-    <Head title="Payment Report" />
+    <Head title="Receipt Report" />
 
     <AppLayout :breadcrumbs="breadcrumbs">
 
@@ -192,6 +192,7 @@ const showBankColumn = computed(() => {
                                     <option value="Bank Deposit">Bank Deposit</option>
                                     <option value="Bank Transfer">Bank Transfer</option>
                                     <option value="Mobile Banking">Mobile Banking</option>
+                                    <option value="Remittance">Remittance</option>
                                     <option value="Other">Other</option>
                                 </select>
                             </div>
@@ -217,8 +218,16 @@ const showBankColumn = computed(() => {
             </div>
             <div class="flex w-full items-center mt-4 mb-3">
                 <h2 class="text-xl font-bold text-gray-800 tracking-wide">
-                    🏦 Payment List
+                    🏦 Receipt Report
                 </h2>
+                <div class="ml-auto flex gap-2">
+                    <Link
+                        href="/remittance-report"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow transition hover:bg-amber-700"
+                    >
+                        Remittance Report
+                    </Link>
+                </div>
                 <!-- <div class="ml-auto flex gap-2">
                     <Link :href="`invoice/create`" class="text-end">
                     <button
@@ -242,7 +251,7 @@ const showBankColumn = computed(() => {
                             <th class="px-4 py-2 border text-left">Amount</th>
                             <th class="px-4 py-2 border text-left">Method</th>
                             <th v-if="showBankColumn"  class="px-4 py-2 border">
-                                Payment Details
+                                 Details
                             </th>
                             <th class="px-4 py-2 border text-center">Actions</th>
                         </tr>
@@ -289,7 +298,8 @@ const showBankColumn = computed(() => {
                             >
 
                                 <!-- Bank -->
-                                <template v-if="['Card','Bank Deposit','Bank Transfer','Cheque'].includes(payment.payment_method)">
+                                <!-- [CHANGE-backward-compatible] Remittance shows bank block only when bank_id present -->
+                                <template v-if="['Card','Bank Deposit','Bank Transfer','Cheque'].includes(payment.payment_method) || (payment.payment_method === 'Remittance' && payment.bank_id)">
                                     <div class="space-y-1">
 
                                         <div>
@@ -317,7 +327,8 @@ const showBankColumn = computed(() => {
                                 </template>
 
                                 <!-- Mobile -->
-                                <template v-if="payment.payment_method === 'Mobile Banking'">
+                                <!-- [CHANGE-backward-compatible] also show mobile info for Remittance-Mobile -->
+                                <template v-if="payment.payment_method === 'Mobile Banking' || (payment.payment_method === 'Remittance' && payment.mobile_bank_id)">
 
                                     <div class="space-y-1">
 

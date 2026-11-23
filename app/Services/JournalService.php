@@ -12,9 +12,10 @@ class JournalService
         string $transactionType,
         string $description,
         array $lines,
-        ?string $voucherNo = null
+        ?string $voucherNo = null,
+        ?string $transactionDate = null
     ): JournalEntry {
-        return DB::transaction(function () use ($transactionType, $description, $lines, $voucherNo) {
+        return DB::transaction(function () use ($transactionType, $description, $lines, $voucherNo, $transactionDate) {
 
             // Balance check
             $totalDebit  = round(array_sum(array_column($lines, 'debit')), 2);
@@ -26,7 +27,7 @@ class JournalService
 
             $journal = JournalEntry::create([
                 'voucher_no'       => $voucherNo ?? $this->generateVoucherNo(),
-                'transaction_date' => now()->toDateString(),
+                'transaction_date' => $transactionDate ?? now()->toDateString(),
                 'transaction_type' => $transactionType,
                 'description'      => $description,
             ]);

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -13,53 +14,29 @@ use Inertia\Response;
 
 class ProfitLossController extends Controller
 {
+    private const DEFAULT_CHARITABLE_FUND_RATE = 5.0;
+    private const DEFAULT_STAFF_BONUS_RATE = 5.0;
+    //private const DEFAULT_GOVT_TAX_RATE = 27.0;
+
     public function index(Request $request)
     {
         try {
-            // ===============================
-            // 🔹 Date Handling
-            // ===============================
-            $fromDate = null;
-            $toDate = null;
-
-            if (!empty($request->from_date)) {
-                try {
-                    $fromDate = Carbon::createFromFormat('d-m-Y', trim($request->from_date))->format('Y-m-d');
-                } catch (\Exception $e) {
-                    $fromDate = null;
-                }
-            }
-
-            if (!empty($request->to_date)) {
-                try {
-                    $toDate = Carbon::createFromFormat('d-m-Y', trim($request->to_date))->format('Y-m-d');
-                } catch (\Exception $e) {
-                    $toDate = null;
-                }
-            }
-
-            // If no dates provided, default to current fiscal period
-            if (!$fromDate && !$toDate) {
-                $fromDate = Carbon::now()->startOfYear()->format('Y-m-d');
-                $toDate = Carbon::now()->format('Y-m-d');
-            }
+            $period = $this->resolvePeriod($request);
+            $fromDate = $period['from'];
+            $toDate = $period['to'];
 
             // ===============================
             // 🔹 Get Profit & Loss Data
             // ===============================
             $profitLoss = $this->getProfitLoss($fromDate, $toDate);
+            $rates = $this->resolveAppropriationRates($request);
 
             // ===============================
             // 🔹 Calculate Totals
             // ===============================
             $totalIncome = collect($profitLoss['income'])->sum(fn($a) => abs($a['balance']));
             $totalExpense = collect($profitLoss['expense'])->sum(fn($a) => abs($a['balance']));
-
-            $totals = [
-                'total_income' => $totalIncome,
-                'total_expense' => $totalExpense,
-                'net_profit_loss' => $totalIncome - $totalExpense,
-            ];
+            $totals = $this->buildTotals($totalIncome, $totalExpense, $rates);
 
             // ===============================
             // 🔹 RETURN
@@ -71,8 +48,11 @@ class ProfitLossController extends Controller
                 'fromDate' => $fromDate,
                 'toDate' => $toDate,
                 'filters' => [
-                    'from_date' => $request->from_date,
-                    'to_date' => $request->to_date,
+                    'from_date' => $period['from_display'],
+                    'to_date' => $period['to_display'],
+                    'charitable_fund_rate' => $rates['charitable_fund_rate'],
+                    'staff_bonus_rate' => $rates['staff_bonus_rate'],
+                   // 'govt_tax_rate' => $rates['govt_tax_rate'],
                 ]
             ]);
 
@@ -83,17 +63,43 @@ class ProfitLossController extends Controller
             return Inertia::render('accounts/reports/ProfitLoss', [
                 'incomeAccounts' => [],
                 'expenseAccounts' => [],
-                'totals' => [
-                    'total_income' => 0,
-                    'total_expense' => 0,
-                    'net_profit_loss' => 0,
-                ],
+                'totals' => $this->buildTotals(0, 0, $this->resolveAppropriationRates($request)),
                 'fromDate' => null,
                 'toDate' => null,
-                'filters' => $request->only(['from_date', 'to_date']),
+                'filters' => $request->only(['from_date', 'to_date', 'charitable_fund_rate', 'staff_bonus_rate']),
+                // 'filters' => $request->only(['from_date', 'to_date', 'charitable_fund_rate', 'staff_bonus_rate', 'govt_tax_rate']),
                 'error' => 'Failed to load report: ' . $e->getMessage()
             ]);
         }
+    }
+
+    /**
+     * Download the P&L report as PDF (filter-aware).
+     */
+    public function downloadPdf(Request $request)
+    {
+        $period = $this->resolvePeriod($request);
+        $fromDate = $period['from'];
+        $toDate = $period['to'];
+
+        $profitLoss = $this->getProfitLoss($fromDate, $toDate);
+        $rates = $this->resolveAppropriationRates($request);
+
+        $totalIncome  = collect($profitLoss['income'])->sum(fn($a) => abs($a['balance']));
+        $totalExpense = collect($profitLoss['expense'])->sum(fn($a) => abs($a['balance']));
+        $totals = $this->buildTotals($totalIncome, $totalExpense, $rates);
+
+        $pdf = Pdf::loadView('pdf.profit-loss', [
+            'profitLoss'  => $profitLoss,
+            'totals'      => $totals,
+            'fromDate'    => $fromDate,
+            'toDate'      => $toDate,
+            'generatedAt' => now()->format('d M Y, h:i A'),
+            'subtitle'    => 'Period: ' . Carbon::parse($fromDate)->format('d M Y') . ' — ' . Carbon::parse($toDate)->format('d M Y'),
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'profit-loss-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
     }
 
     private function getProfitLoss($fromDate, $toDate)
@@ -177,7 +183,12 @@ class ProfitLossController extends Controller
         // Get transactions for the period
         $query = JournalEntryDetail::where('account_id', $account->id)
             ->whereHas('journal', function ($q) use ($fromDate, $toDate) {
-                $q->whereBetween('transaction_date', [$fromDate, $toDate]);
+                if ($fromDate) {
+                    $q->whereDate('transaction_date', '>=', $fromDate);
+                }
+                if ($toDate) {
+                    $q->whereDate('transaction_date', '<=', $toDate);
+                }
             });
 
         $transactions = $query->get();
@@ -197,35 +208,162 @@ class ProfitLossController extends Controller
         return $balance;
     }
 
+    /**
+     * Build P&L totals including profit appropriations.
+     * Charitable fund and staff bonus apply only when net result is a profit.
+     */
+    private function buildTotals(float $totalIncome, float $totalExpense, array $rates = []): array
+    {
+        $charitableRate = (float) ($rates['charitable_fund_rate'] ?? self::DEFAULT_CHARITABLE_FUND_RATE);
+        $staffBonusRate = (float) ($rates['staff_bonus_rate'] ?? self::DEFAULT_STAFF_BONUS_RATE);
+        // $govtTaxRate = (float) ($rates['govt_tax_rate'] ?? self::DEFAULT_GOVT_TAX_RATE);
+
+        $netProfitLoss = $totalIncome - $totalExpense;
+        $isProfit = $netProfitLoss > 0;
+
+        $charitableFund = $isProfit
+            ? round($netProfitLoss * ($charitableRate / 100), 2)
+            : 0.0;
+        $staffBonus = $isProfit
+            ? round($netProfitLoss * ($staffBonusRate / 100), 2)
+            : 0.0;
+        $totalAppropriations = round($charitableFund + $staffBonus, 2);
+        $profitAfterAppropriation = round($netProfitLoss - $totalAppropriations, 2);
+
+        // $govtTax = ($isProfit && $profitAfterAppropriation > 0)
+        //     ? round($profitAfterAppropriation * ($govtTaxRate / 100), 2)
+        //     : 0.0;
+        // $profitAfterTax = round($profitAfterAppropriation - $govtTax, 2);
+        // $totalDeductions = round($govtTax + $totalAppropriations, 2);
+
+        return [
+            'total_income' => $totalIncome,
+            'total_expense' => $totalExpense,
+            'net_profit_loss' => $netProfitLoss,
+            'is_profit' => $isProfit,
+            // 'govt_tax_rate' => $govtTaxRate,
+            // 'govt_tax' => $govtTax,
+            // 'profit_after_tax' => $profitAfterTax,
+            'charitable_fund_rate' => $charitableRate,
+            'staff_bonus_rate' => $staffBonusRate,
+            'charitable_fund' => $charitableFund,
+            'staff_profit_bonus' => $staffBonus,
+            'total_appropriations' => $totalAppropriations,
+            // 'total_deductions' => $totalDeductions,
+            'profit_after_appropriation' => $profitAfterAppropriation,
+        ];
+    }
+
+    private function resolveAppropriationRates(Request $request): array
+    {
+        return [
+            'charitable_fund_rate' => $this->normalizeRate(
+                $request->input('charitable_fund_rate'),
+                self::DEFAULT_CHARITABLE_FUND_RATE
+            ),
+            'staff_bonus_rate' => $this->normalizeRate(
+                $request->input('staff_bonus_rate'),
+                self::DEFAULT_STAFF_BONUS_RATE
+            ),
+            // 'govt_tax_rate' => $this->normalizeRate(
+            //     $request->input('govt_tax_rate'),
+            //     self::DEFAULT_GOVT_TAX_RATE
+            // ),
+        ];
+    }
+
+    private function normalizeRate(mixed $value, float $default): float
+    {
+        if ($value === null || $value === '') {
+            return $default;
+        }
+
+        if (!is_numeric($value)) {
+            return $default;
+        }
+
+        $rate = (float) $value;
+
+        if ($rate < 0) {
+            return 0.0;
+        }
+
+        if ($rate > 100) {
+            return 100.0;
+        }
+
+        return round($rate, 2);
+    }
+
+    private function resolvePeriod(Request $request): array
+    {
+        $fromDate = $this->parseDate($request->input('from_date'));
+        $toDate = $this->parseDate($request->input('to_date'));
+
+        if (!$fromDate && !$toDate) {
+            $fromDate = Carbon::now()->startOfYear()->format('Y-m-d');
+            $toDate = Carbon::now()->format('Y-m-d');
+        } elseif ($fromDate && !$toDate) {
+            $toDate = Carbon::now()->format('Y-m-d');
+            if ($fromDate > $toDate) {
+                $toDate = $fromDate;
+            }
+        } elseif (!$fromDate && $toDate) {
+            $fromDate = Carbon::parse($toDate)->startOfYear()->format('Y-m-d');
+        }
+
+        if ($fromDate && $toDate && $fromDate > $toDate) {
+            [$fromDate, $toDate] = [$toDate, $fromDate];
+        }
+
+        return [
+            'from' => $fromDate,
+            'to' => $toDate,
+            'from_display' => Carbon::parse($fromDate)->format('d-m-Y'),
+            'to_display' => Carbon::parse($toDate)->format('d-m-Y'),
+        ];
+    }
+
+    private function parseDate(mixed $dateString): ?string
+    {
+        if ($dateString === null || $dateString === '') {
+            return null;
+        }
+
+        $dateString = trim((string) $dateString);
+        $formats = ['d-m-Y', 'Y-m-d', 'd/m/Y', 'm/d/Y'];
+
+        foreach ($formats as $format) {
+            try {
+                $date = Carbon::createFromFormat('!'.$format, $dateString);
+                if ($date && $date->format($format) === $dateString) {
+                    return $date->format('Y-m-d');
+                }
+            } catch (\Exception $e) {
+                continue;
+            }
+        }
+
+        try {
+            return Carbon::parse($dateString)->format('Y-m-d');
+        } catch (\Exception $e) {
+            return null;
+        }
+    }
+
     public function export(Request $request)
     {
         try {
-            $fromDate = null;
-            $toDate = null;
-
-            if (!empty($request->from_date)) {
-                try {
-                    $fromDate = Carbon::createFromFormat('d-m-Y', trim($request->from_date))->format('Y-m-d');
-                } catch (\Exception $e) {
-                    $fromDate = null;
-                }
-            }
-
-            if (!empty($request->to_date)) {
-                try {
-                    $toDate = Carbon::createFromFormat('d-m-Y', trim($request->to_date))->format('Y-m-d');
-                } catch (\Exception $e) {
-                    $toDate = null;
-                }
-            }
+            $period = $this->resolvePeriod($request);
+            $fromDate = $period['from'];
+            $toDate = $period['to'];
 
             $profitLoss = $this->getProfitLoss($fromDate, $toDate);
+            $rates = $this->resolveAppropriationRates($request);
 
-            $totals = [
-                'total_income' => collect($profitLoss['income'])->sum('balance'),
-                'total_expense' => collect($profitLoss['expense'])->sum('balance'),
-                'net_profit_loss' => collect($profitLoss['income'])->sum('balance') - collect($profitLoss['expense'])->sum('balance'),
-            ];
+            $totalIncome = collect($profitLoss['income'])->sum(fn($a) => abs($a['balance']));
+            $totalExpense = collect($profitLoss['expense'])->sum(fn($a) => abs($a['balance']));
+            $totals = $this->buildTotals($totalIncome, $totalExpense, $rates);
 
             return response()->json([
                 'success' => true,

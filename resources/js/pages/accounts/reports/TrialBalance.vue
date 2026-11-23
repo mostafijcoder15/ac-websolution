@@ -3,7 +3,7 @@ import AppLayout from '@/layouts/AppLayout.vue';
 import { trail_balance } from '@/routes';
 // import axios from 'axios';
 import { type BreadcrumbItem } from '@/types';
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Head, useForm, router} from '@inertiajs/vue3';
 import flatpickr from 'flatpickr'
 
@@ -80,6 +80,14 @@ onBeforeUnmount(() => {
 function filter() {
     form.get('/reports/trial-balance')
 }
+
+// PDF params for download
+const pdfParams = computed(() => {
+    const p = new URLSearchParams()
+    if (form.as_at_date)   p.set('as_at_date', form.as_at_date)
+    if (form.account_type) p.set('account_type', form.account_type)
+    return p.toString()
+})
 
 function reset() {
 
@@ -260,7 +268,7 @@ const calculateTotalBalance = () => {
                                 />
                             </div> -->
                             <!-- Buttons -->
-                            <div class="md:col-span-2 flex gap-2">
+                            <div class="md:col-span-3 flex gap-2">
                                 <button
                                     type="submit"
                                     :disabled="form.processing"
@@ -317,6 +325,19 @@ const calculateTotalBalance = () => {
 
             <!-- Ledger Table -->
             <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+                <!-- PDF Toolbar -->
+                <div class="flex items-center justify-between border-b bg-gray-50 px-4 py-2">
+                    <span class="text-xs text-gray-500">
+                        {{ trialBalance.length }} accounts
+                        <template v-if="form.as_at_date"> · As at: {{ form.as_at_date }}</template>
+                        <template v-if="form.account_type"> · Type: {{ form.account_type }}</template>
+                    </span>
+                    <a :href="`/reports/trial-balance/pdf?${pdfParams}`"
+                       target="_blank"
+                       class="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-slate-800 text-white text-xs font-semibold hover:bg-slate-700 transition">
+                        📄 Download PDF
+                    </a>
+                </div>
                 <table class="min-w-full border-collapse text-left text-sm table-fixed">
                     <thead class="sticky top-0 bg-blue-900 text-gray-100 text-bold">
                         <tr>
@@ -368,7 +389,12 @@ const calculateTotalBalance = () => {
                         <td class="px-6 py-3 border text-right text-gray-900">{{ formatCurrency(calculateTotalOpeningBalance(), null, false) }}</td>
                         <td class="px-6 py-3 border text-right text-red-600">{{ formatCurrency(totals.total_debit, null, false) }} </td>
                         <td class="px-6 py-3 border text-right text-green-600">{{ formatCurrency(totals.total_credit, null, false) }} </td>
-                        <td class="px-6 py-3 border text-right text-gray-900">{{ formatCurrency(calculateTotalBalance(), null, false) }}</td>
+                        <td class="px-6 py-3 border text-right font-bold"
+                            :class="totals.difference !== 0 ? 'text-red-600' : 'text-green-600'">
+                            {{ formatCurrency(totals.difference, null, false) }}
+                            <span v-if="totals.difference !== 0" class="text-xs">({{ totals.difference > 0 ? 'Dr' : 'Cr' }})</span>
+                            <span v-else class="text-xs text-gray-500">—</span>
+                        </td>
                         </tr>
                     </tfoot>
                 </table>

@@ -86,6 +86,77 @@ class JournalEntryController extends Controller
         ]);
     }
 
+    /**
+     * Download journal entries list as PDF (filter-aware).
+     */
+    public function downloadPdf(Request $request)
+    {
+        $fromDate = $request->from_date ? $this->parseDate($request->from_date) : null;
+        $toDate   = $request->to_date   ? $this->parseDate($request->to_date)   : null;
+
+        $query = JournalEntry::query()
+            ->with(['details.account'])
+            ->withSum('details as total_debit', 'debit')
+            ->withSum('details as total_credit', 'credit')
+            ->when($request->filled('voucher_no'), fn($q) =>
+                $q->where('voucher_no', 'like', '%' . $request->voucher_no . '%')
+            )
+            ->when($request->filled('transaction_type'), fn($q) =>
+                $q->where('transaction_type', $request->transaction_type)
+            )
+            ->when($fromDate, fn($q) => $q->whereDate('transaction_date', '>=', $fromDate))
+            ->when($toDate,   fn($q) => $q->whereDate('transaction_date', '<=', $toDate))
+            ->orderByDesc('transaction_date');
+
+        $journals    = $query->get();
+        $totalDebit  = $journals->sum('total_debit');
+        $totalCredit = $journals->sum('total_credit');
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.journal-list', [
+            'journals'   => $journals,
+            'filters'    => $request->only(['voucher_no', 'transaction_type', 'from_date', 'to_date']),
+            'generatedAt'=> now()->format('d M Y, h:i A'),
+            'totalDebit' => $totalDebit,
+            'totalCredit'=> $totalCredit,
+            'subtitle'   => $this->buildFilterSubtitle($request->only(['voucher_no', 'transaction_type', 'from_date', 'to_date'])),
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'journal-entries-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Download a single journal entry with line-item details as PDF.
+     */
+    public function downloadDetailsPdf(string $id)
+    {
+        $journal = JournalEntry::with('details.account')
+            ->withSum('details as total_debit', 'debit')
+            ->withSum('details as total_credit', 'credit')
+            ->findOrFail($id);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.journal-details', [
+            'journal'     => $journal,
+            'totalDebit'  => $journal->total_debit,
+            'totalCredit' => $journal->total_credit,
+            'generatedAt' => now()->format('d M Y, h:i A'),
+            'subtitle'    => $journal->voucher_no . ' | ' . \Carbon\Carbon::parse($journal->transaction_date)->format('d M Y'),
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'journal-' . $journal->voucher_no . '-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
+    }
+
+    private function buildFilterSubtitle(array $filters): string
+    {
+        $parts = [];
+        if (!empty($filters['voucher_no']))   $parts[] = 'Journal: ' . $filters['voucher_no'];
+        if (!empty($filters['transaction_type'])) $parts[] = 'Type: ' . ucfirst($filters['transaction_type']);
+        if (!empty($filters['from_date']))    $parts[] = 'From: ' . $filters['from_date'];
+        if (!empty($filters['to_date']))      $parts[] = 'To: ' . $filters['to_date'];
+        return $parts ? implode(' | ', $parts) : 'All Records';
+    }
+
      private function parseDate($dateString)
     {
         $dateString = trim($dateString);
@@ -162,6 +233,18 @@ class JournalEntryController extends Controller
             'entries.*.credit' => 'nullable|numeric|min:0',
 
             'entries.*.remarks' => 'nullable|string'
+        ]);
+
+        // Normalize entries: empty/missing debit & credit become 0, so the
+        // backend always receives numeric values for quality-rule checks,
+        // DB inserts and balance math.
+        $request->merge([
+            'entries' => collect($request->input('entries'))
+                ->map(function ($row) {
+                    $row['debit']  = (float) ($row['debit'] ?? 0);
+                    $row['credit'] = (float) ($row['credit'] ?? 0);
+                    return $row;
+                })->all(),
         ]);
         $totalDebit  = collect($request->entries)->sum('debit');
         $totalCredit = collect($request->entries)->sum('credit');
@@ -295,6 +378,18 @@ class JournalEntryController extends Controller
             'entries.*.debit' => 'nullable|numeric|min:0',
             'entries.*.credit' => 'nullable|numeric|min:0',
             'entries.*.remarks' => 'nullable|string'
+        ]);
+
+        // Normalize entries: empty/missing debit & credit become 0, so the
+        // backend always receives numeric values for quality-rule checks,
+        // DB inserts and balance math.
+        $request->merge([
+            'entries' => collect($request->input('entries'))
+                ->map(function ($row) {
+                    $row['debit']  = (float) ($row['debit'] ?? 0);
+                    $row['credit'] = (float) ($row['credit'] ?? 0);
+                    return $row;
+                })->all(),
         ]);
 
         $totalDebit  = collect($request->entries)->sum('debit');

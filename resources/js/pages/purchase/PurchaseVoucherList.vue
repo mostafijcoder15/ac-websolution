@@ -42,6 +42,18 @@ function resetFilter() {
     router.get(purchase().url)
 }
 
+function downloadPdf() {
+    const params = new URLSearchParams()
+
+    if (form.voucher_no)   params.set('voucher_no',   form.voucher_no)
+    if (form.date_from)    params.set('date_from',    form.date_from)
+    if (form.date_to)      params.set('date_to',      form.date_to)
+    if (form.payment_type) params.set('payment_type', form.payment_type)
+    if (form.status)       params.set('status',       form.status)
+
+    window.open(`/purchase/list-pdf?${params.toString()}`, '_blank')
+}
+
 function confirmDelete(id:any) {
   Swal.fire({
     title: 'Are you sure?',
@@ -179,7 +191,7 @@ onBeforeUnmount(() => {
                             </div>
 
                             <!-- Buttons -->
-                            <div class="md:col-span-1 flex gap-2">
+                            <div class="md:col-span-2 flex gap-2">
                                 <button
                                     type="submit"
                                     :disabled="form.processing"
@@ -200,7 +212,20 @@ onBeforeUnmount(() => {
                 </div>
             </div>
 
-            <Link :href="createPurchase().url" class="text-end"><button class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">Add New Purchase</button></Link>
+            <div class="flex justify-end gap-2">
+                <button
+                    type="button"
+                    @click="downloadPdf"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg shadow hover:bg-green-700 transition"
+                >
+                    ⬇ PDF
+                </button>
+                <Link :href="createPurchase().url">
+                    <button class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">
+                        Add New Purchase
+                    </button>
+                </Link>
+            </div>
 
             <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
                 <table class="min-w-full border-collapse text-left text-sm">

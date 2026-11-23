@@ -80,6 +80,12 @@ const printPage = () => window.print()
                     </button>
                     </Link>
 
+                    <a :href="`/journal-entries/details-pdf/${journal.id}`"
+                       target="_blank"
+                       class="px-4 py-2 bg-orange-500 hover:bg-orange-600 rounded-lg text-sm font-medium text-white transition">
+                        ⬇ PDF
+                    </a>
+
                     <Link :href="`/journal-entries/edit/${journal.id}`">
                     <button class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium">
                         Edit Journal

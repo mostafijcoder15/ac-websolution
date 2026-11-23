@@ -18,6 +18,7 @@ use App\Models\BankBranch;
 use App\Models\ChartOfAccount;
 use App\Models\JournalEntry;
 use App\Models\JournalEntryDetail;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -84,9 +85,20 @@ class PurchaseVoucherController extends Controller
     }
 
 
+    private function buildFilterSubtitle(array $filters): string
+    {
+        $parts = [];
+        if (!empty($filters['voucher_no']))   $parts[] = 'Voucher: ' . $filters['voucher_no'];
+        if (!empty($filters['date_from']))    $parts[] = 'From: ' . $filters['date_from'];
+        if (!empty($filters['date_to']))      $parts[] = 'To: ' . $filters['date_to'];
+        if (!empty($filters['payment_type'])) $parts[] = 'Payment: ' . $filters['payment_type'];
+        if (!empty($filters['status']))       $parts[] = 'Status: ' . ucfirst($filters['status']);
+        return $parts ? implode(' | ', $parts) : 'All Records';
+    }
+
     private function generateJournalNo()
     {
-        return JournalNoGenerator::generate('JV');
+        return JournalNoGenerator::generate('PV');
     }
 
 
@@ -197,6 +209,18 @@ class PurchaseVoucherController extends Controller
             'jaccounts.*.remarks' => 'nullable|string'
         ]);
 
+        // Normalize journal rows: empty/missing debit & credit become 0, so the
+        // backend always receives numeric values for sums, DB inserts and
+        // balance math.
+        $request->merge([
+            'jaccounts' => collect($request->input('jaccounts'))
+                ->map(function ($row) {
+                    $row['debit']  = (float) ($row['debit'] ?? 0);
+                    $row['credit'] = (float) ($row['credit'] ?? 0);
+                    return $row;
+                })->all(),
+        ]);
+
         $totalDebit  = collect($request->jaccounts)->sum('debit');
         $totalCredit = collect($request->jaccounts)->sum('credit');
 
@@ -258,7 +282,7 @@ class PurchaseVoucherController extends Controller
                 'voucher_no'       => $this->generateJournalNo(),
                 'transaction_date' => $validated['voucher_date'],
                 'transaction_type' => 'purchase',
-                'description'      => 'Purchase Invoice ' . $validated['voucher_no']
+                'description'      => $validated['remarks'] ?? null,
             ]);
 
             $voucher->update([
@@ -312,6 +336,54 @@ class PurchaseVoucherController extends Controller
     }
 
     /**
+     * Download purchase voucher list as PDF (filter-aware).
+     */
+    public function downloadListPdf(Request $request)
+    {
+        $query = PurchaseVoucher::query()
+            ->with([
+                'vendor:id,name',
+                'bank:id,bank_name',
+                'branch:id,name',
+                'purchaseDetails.service'
+            ])
+            ->when($request->filled('voucher_no'), fn($q) =>
+                $q->where('voucher_no', 'like', "%{$request->voucher_no}%")
+            )
+            ->when($request->filled('date_from'), fn($q) =>
+                $q->whereDate('voucher_date', '>=', $request->date_from)
+            )
+            ->when($request->filled('date_to'), fn($q) =>
+                $q->whereDate('voucher_date', '<=', $request->date_to)
+            )
+            ->when($request->filled('payment_type'), fn($q) =>
+                $q->where('payment_type', $request->payment_type)
+            )
+            ->when($request->filled('status'), fn($q) =>
+                $q->where('status', $request->status)
+            )
+            ->latest('id');
+
+        $vouchers = $query->get();
+
+        // Grand totals
+        $grandTotal    = $vouchers->sum('total_amount');
+        $grandTotalBdt = $vouchers->sum('total_amount_bdt');
+
+        $pdf = Pdf::loadView('pdf.purchase-list', [
+            'vouchers'      => $vouchers,
+            'filters'       => $request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status']),
+            'generatedAt'   => now()->format('d M Y, h:i A'),
+            'grandTotal'    => $grandTotal,
+            'grandTotalBdt' => $grandTotalBdt,
+            'subtitle'      => $this->buildFilterSubtitle($request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status'])),
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'purchase-list-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
+    }
+
+    /**
      * Display the specified resource.
      */
     public function show(string $id)
@@ -332,6 +404,39 @@ class PurchaseVoucherController extends Controller
             'voucher' => $voucher,
             'journal' => $journal
         ]);
+    }
+
+    /**
+     * Download purchase voucher details as PDF.
+     */
+    public function downloadDetailsPdf(string $id)
+    {
+        $voucher = PurchaseVoucher::with([
+                'vendor:id,name,phone,email,address,country_id',
+                'vendor.country:id,name',
+                'bank:id,bank_name',
+                'branch:id,name,account_holder_type,account_type,bank_account_no',
+                'purchaseDetails.service',
+                'mobileBank:id,bank_name',
+                'mobileAccount:id,bank_account_no,account_type'
+        ])->findOrFail($id);
+
+        $journal = JournalEntry::with('details.account')->findOrFail($voucher->journal_entry_id);
+
+        $totalDebit  = $journal->details->sum('debit');
+        $totalCredit = $journal->details->sum('credit');
+
+        $pdf = Pdf::loadView('pdf.purchase-details', [
+            'voucher'     => $voucher,
+            'journal'     => $journal,
+            'totalDebit'  => $totalDebit,
+            'totalCredit' => $totalCredit,
+            'generatedAt' => now()->format('d M Y, h:i A'),
+            'subtitle'    => 'Voucher: ' . $voucher->voucher_no . ' | ' . \Carbon\Carbon::parse($voucher->voucher_date)->format('d M Y'),
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'purchase-' . $voucher->voucher_no . '-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
     }
 
     /**
@@ -482,6 +587,18 @@ class PurchaseVoucherController extends Controller
             'jaccounts.*.remarks' => 'nullable|string'
         ]);
 
+        // Normalize journal rows: empty/missing debit & credit become 0, so the
+        // backend always receives numeric values for sums, DB inserts and
+        // balance math.
+        $request->merge([
+            'jaccounts' => collect($request->input('jaccounts'))
+                ->map(function ($row) {
+                    $row['debit']  = (float) ($row['debit'] ?? 0);
+                    $row['credit'] = (float) ($row['credit'] ?? 0);
+                    return $row;
+                })->all(),
+        ]);
+
         $totalDebit  = collect($request->jaccounts)->sum('debit');
         $totalCredit = collect($request->jaccounts)->sum('credit');
 
@@ -580,6 +697,7 @@ class PurchaseVoucherController extends Controller
             // Update journal entry
             $journal->update([
                 'transaction_date' => Carbon::createFromFormat('d-m-Y',$validated['voucher_date'])->format('Y-m-d'),
+                'description' => $validated['remarks'] ?? null,
             ]);
 
             // Delete old details

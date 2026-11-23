@@ -68,6 +68,8 @@ class InvoiceController extends Controller
                     'due_amount' => number_format($dueAmount, 2),
                     'status' => $invoice->status,
                     'invoice_date' => $invoice->invoice_date,
+                    'is_approved' => (bool) $invoice->journal_entry_id
+                        || in_array($invoice->status, ['approved', 'partial', 'paid', 'overdue', 'sent']),
                 ];
             })
             ->withQueryString();
@@ -78,23 +80,84 @@ class InvoiceController extends Controller
         ]);
     }
 
+    /**
+     * Download invoice list as PDF (filter-aware).
+     */
+    public function downloadListPdf(Request $request)
+    {
+        $query = Invoice::query()
+            ->with('client')
+            ->withSum('payments as paid_amount', 'amount');
+
+        if ($request->search) {
+            $query->where(function ($q) use ($request) {
+                $q->where('invoice_no', 'like', '%' . $request->search . '%')
+                  ->orWhereHas('client', function ($q2) use ($request) {
+                      $q2->where('name', 'like', '%' . $request->search . '%');
+                  });
+            });
+        }
+
+        if ($request->from_date && $request->to_date) {
+            $query->whereBetween('invoice_date', [$request->from_date, $request->to_date]);
+        }
+
+        if ($request->status) {
+            $query->where('status', $request->status);
+        }
+
+        $invoices = $query->orderByDesc('invoice_date')->get();
+
+        $totalAmount  = $invoices->sum('total_amount');
+        $totalPaid    = $invoices->sum('paid_amount');
+        $totalDue     = $totalAmount - $totalPaid;
+
+        $pdf = Pdf::loadView('pdf.invoice-list', [
+            'invoices'    => $invoices,
+            'filters'     => $request->only(['search', 'from_date', 'to_date', 'status']),
+            'generatedAt' => now()->format('d M Y, h:i A'),
+            'totalAmount' => $totalAmount,
+            'totalPaid'   => $totalPaid,
+            'totalDue'    => $totalDue,
+            'subtitle'    => $this->buildFilterSubtitle($request->only(['search', 'from_date', 'to_date', 'status'])),
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'invoice-list-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
+    }
+
+    private function buildFilterSubtitle(array $filters): string
+    {
+        $parts = [];
+        if (!empty($filters['search']))    $parts[] = 'Search: ' . $filters['search'];
+        if (!empty($filters['from_date'])) $parts[] = 'From: ' . $filters['from_date'];
+        if (!empty($filters['to_date']))   $parts[] = 'To: ' . $filters['to_date'];
+        if (!empty($filters['status']))    $parts[] = 'Status: ' . ucfirst($filters['status']);
+        return $parts ? implode(' | ', $parts) : 'All Records';
+    }
+
     private function generateInvoiceNo()
     {
         $year = Carbon::now()->format('y');
-        $prefix = 'SINV-' . $year . '-';
+        $prefix = 'INV-' . $year . '-';
 
         $lastInvoice = Invoice::where('invoice_no', 'like', $prefix . '%')
             ->orderBy('id', 'desc')
             ->first();
 
         if ($lastInvoice) {
-            $lastSerial = (int) substr($lastInvoice->invoice_no, -6);
+            $lastSerial = (int) substr($lastInvoice->invoice_no, -3);
             $serial = $lastSerial + 1;
         } else {
             $serial = 1;
         }
 
-        return $prefix . str_pad($serial, 6, '0', STR_PAD_LEFT);
+        return $prefix . str_pad($serial, 3, '0', STR_PAD_LEFT);
+    }
+
+    private function generateJournalNo()
+    {
+        return JournalNoGenerator::generate('INV');
     }
 
     /**
@@ -114,23 +177,11 @@ class InvoiceController extends Controller
             ->orderBy('name', 'asc')
             ->get();
 
-        $accounts = ChartOfAccount::where('is_active', 1)
-            //->whereIn('account_type', ['Asset', 'Income','Liability'])
-            ->orderBy('account_code')
-            ->get([
-                'id',
-                'account_code',
-                'account_name',
-                'account_type',
-                'parent_id'
-            ]);
-
         return Inertia::render('Invoices/CreateInvoice',[
             'invoice_no' => $this->generateInvoiceNo(),
             'serviceCat' => $serviceCat,
             'services'   => $services,
             'clients'    => $clients,
-            'accounts'   => $accounts,
         ]);
     }
 
@@ -161,60 +212,7 @@ class InvoiceController extends Controller
             'items.*.quantity'   => 'required|integer|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.remarks'    => 'nullable|string',
-
-            // Only for BDT
-            'jaccounts' => [
-                Rule::requiredIf($request->currency === 'BDT'),
-                Rule::excludeIf($request->currency === 'USD'),
-                'array',
-                'min:2',
-            ],
-
-            'jaccounts.*.account_id' => [
-                Rule::excludeIf($request->currency === 'USD'),
-                'required',
-                'exists:chart_of_accounts,id',
-            ],
-
-            'jaccounts.*.debit' => [
-                Rule::excludeIf($request->currency === 'USD'),
-                'nullable',
-                'numeric',
-                'min:0',
-            ],
-
-            'jaccounts.*.credit' => [
-                Rule::excludeIf($request->currency === 'USD'),
-                'nullable',
-                'numeric',
-                'min:0',
-            ],
-
-            'jaccounts.*.remarks' => [
-                Rule::excludeIf($request->currency === 'USD'),
-                'nullable',
-                'string',
-            ],
         ]);
-
-        if ($validated['currency'] === 'BDT') {
-
-            $totalDebit = collect($validated['jaccounts'])->sum(function ($row) {
-                return (float) ($row['debit'] ?? 0);
-            });
-
-            $totalCredit = collect($validated['jaccounts'])->sum(function ($row) {
-                return (float) ($row['credit'] ?? 0);
-            });
-
-            if (round($totalDebit, 2) !== round($totalCredit, 2)) {
-                return back()
-                    ->withErrors([
-                        'jaccounts' => 'Total Debit and Credit must be equal.'
-                    ])
-                    ->withInput();
-            }
-        }
 
         $validated['invoice_date'] = Carbon::createFromFormat(
             'd-m-Y',
@@ -229,6 +227,9 @@ class InvoiceController extends Controller
 
         DB::transaction(function () use ($validated) {
 
+            // No journal entry here for any currency (BDT / USD).
+            // Journal is created later from the Approve page for BDT invoices.
+
             $invoiceData = Invoice::create([
                 'invoice_no'        => $validated['invoice_no'],
                 'item_type'         => $validated['item_type'],
@@ -237,6 +238,7 @@ class InvoiceController extends Controller
                 'due_date'          => $validated['due_date'],
                 'currency'          => $validated['currency'],
                 'notes'             => $validated['notes'],
+                'status'            => Invoice::STATUS_DRAFT,
                 'total_amount'      => $validated['total_amount'],
                 'sub_total'         => $validated['sub_total'] ?? 0,
                 'discount'          => $validated['discount'] ?? 0,
@@ -252,69 +254,6 @@ class InvoiceController extends Controller
                     'remarks'     => $item['remarks'],
                     'total_price' => $item['quantity'] * $item['unit_price'],
                 ]);
-            }
-
-            /**
-             * ==========================
-             * JOURNAL ENTRY CREATE
-             * ==========================
-             */
-
-            if ($validated['currency'] === 'BDT') {
-
-                $journal = JournalEntry::create([
-                    //'voucher_no'       => $this->generateJournalNo(),
-                    'transaction_date' => $validated['invoice_date'],
-                    'transaction_type' => 'sale',
-                    'description'      => 'Invoice #' . $validated['invoice_no']
-                ]);
-
-                $journal->voucher_no =
-                    'JV-' . date('Y') . '-' . str_pad($journal->id, 4, '0', STR_PAD_LEFT);
-
-                $journal->save();
-
-                $invoiceData->update([
-                    'journal_entry_id' => $journal->id,
-                ]);
-
-                foreach ($validated['jaccounts'] as $row) {
-
-                    if (($row['debit'] ?? 0) == 0 && ($row['credit'] ?? 0) == 0) {
-                        continue;
-                    }
-
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $journal->id,
-                        'account_id'       => $row['account_id'],
-                        'debit'            => $row['debit'] ?? 0,
-                        'credit'           => $row['credit'] ?? 0,
-                        'remarks'          => $row['remarks'] ?? null,
-                    ]);
-
-                    $account = ChartOfAccount::find($row['account_id']);
-
-                    $debit  = $row['debit'] ?? 0;
-                    $credit = $row['credit'] ?? 0;
-
-                    $balanceChange = 0;
-
-                    switch ($account->account_type) {
-
-                        case 'Asset':
-                        case 'Expense':
-                            $balanceChange = $debit - $credit;
-                            break;
-
-                        case 'Liability':
-                        case 'Equity':
-                        case 'Income':
-                            $balanceChange = $credit - $debit;
-                            break;
-                    }
-
-                    $account->increment('current_balance', $balanceChange);
-                }
             }
 
         });
@@ -345,13 +284,19 @@ class InvoiceController extends Controller
         $invoice->paid_amount = $paidAmount;
         $invoice->due_amount  = $dueAmount > 0 ? $dueAmount : 0;
 
+        $invoice->item_details = $invoice->itemDetails;
+
         // Determine payment status
-        if ($dueAmount <= 0) {
+        if ($invoice->status === Invoice::STATUS_DRAFT) {
+            // Draft (not approved yet) — do not derive a payment status.
+        } elseif ($dueAmount <= 0) {
             $invoice->status = 'paid';
         } elseif ($paidAmount > 0 && $dueAmount > 0) {
             $invoice->status = 'partial';
         } elseif ($invoice->due_date && now()->gt($invoice->due_date) && $dueAmount > 0) {
             $invoice->status = 'overdue';
+        } elseif ($invoice->status === 'approved') {
+            $invoice->status = 'approved';
         } else {
             $invoice->status = 'unpaid';
         }
@@ -368,9 +313,7 @@ class InvoiceController extends Controller
     {
        $invoices = Invoice::with([
               'itemDetails.service',
-              'journalEntry.details'
             ])->findOrFail($id);
-
 
         if ($invoices->invoice_date) {
             $invoices->invoice_date = Carbon::parse(
@@ -408,8 +351,38 @@ class InvoiceController extends Controller
             ];
         });
 
+
+        return Inertia::render('Invoices/EditInvoice',[
+            'invoices' => $invoices,
+            'serviceCat' => $serviceCat,
+            'services' => $services,
+            'clients' => $clients,
+        ]);
+    }
+
+    /**
+     * Show the approve page: journal entry form (BDT) / direct approval (USD).
+     */
+    public function approvePage(string $id)
+    {
+        $invoice = Invoice::with([
+            'itemDetails.service.category',
+            'client',
+            'payments',
+        ])->findOrFail($id);
+
+        if ($invoice->journal_entry_id || $invoice->status !== Invoice::STATUS_DRAFT) {
+            return redirect()
+                ->route('invoice')
+                ->withErrors(['error' => 'This invoice is already approved.']);
+        }
+
+        $subtotal  = $invoice->itemDetails->sum('total_price');
+        $vatAmount = ($subtotal * ($invoice->vat ?? 0)) / 100;
+        $discount  = $invoice->discount ?? 0;
+        $grandTotal = ($subtotal + $vatAmount) - $discount;
+
         $accounts = ChartOfAccount::where('is_active', 1)
-            //->whereIn('account_type', ['Asset', 'Income','Liability'])
             ->orderBy('account_code')
             ->get([
                 'id',
@@ -419,14 +392,180 @@ class InvoiceController extends Controller
                 'parent_id'
             ]);
 
-
-        return Inertia::render('Invoices/EditInvoice',[
-            'invoices' => $invoices,
-            'serviceCat' => $serviceCat,
-            'services' => $services,
-            'clients' => $clients,
+        return Inertia::render('Invoices/Approve', [
+            'invoice' => [
+                'id'           => $invoice->id,
+                'invoice_no'   => $invoice->invoice_no,
+                'item_type'    => $invoice->item_type,
+                'client_name'  => $invoice->client?->name ?? '—',
+                'client_id'    => $invoice->client_id,
+                'invoice_date' => Carbon::parse($invoice->invoice_date)->format('d-m-Y'),
+                'due_date'     => $invoice->due_date ? Carbon::parse($invoice->due_date)->format('d-m-Y') : null,
+                'currency'     => $invoice->currency,
+                'notes'        => $invoice->notes,
+                'status'       => $invoice->status,
+                'sub_total'    => number_format($subtotal, 2, '.', ''),
+                'vat'          => $invoice->vat ?? 0,
+                'vat_amount'   => number_format($vatAmount, 2, '.', ''),
+                'discount'     => number_format($discount, 2, '.', ''),
+                'grand_total'  => number_format($grandTotal, 2, '.', ''),
+                'item_details' => $invoice->itemDetails->map(fn ($row) => [
+                    'service_name' => $row->service?->name ?? '—',
+                    'quantity'     => (int) $row->quantity,
+                    'unit_price'   => (float) $row->unit_price,
+                    'total_price'  => (float) $row->total_price,
+                ]),
+            ],
             'accounts' => $accounts,
         ]);
+    }
+
+    /**
+     * Approve the invoice: create BDT journal entry (manual COA rows),
+     * set status approved, redirect back to invoice list.
+     */
+    public function approveStore(Request $request, string $id)
+    {
+        $invoice = Invoice::findOrFail($id);
+
+        if ($invoice->journal_entry_id || $invoice->status !== Invoice::STATUS_DRAFT) {
+            return back()->withErrors([
+                'error' => 'This invoice is already approved.'
+            ]);
+        }
+
+        $validated = $request->validate([
+            'jaccounts' => [
+                Rule::requiredIf($invoice->currency === 'BDT'),
+                Rule::excludeIf($invoice->currency === 'USD'),
+                'array',
+                'min:2',
+            ],
+
+            'jaccounts.*.account_id' => [
+                Rule::excludeIf($invoice->currency === 'USD'),
+                'required',
+                'exists:chart_of_accounts,id',
+            ],
+
+            'jaccounts.*.debit' => [
+                Rule::excludeIf($invoice->currency === 'USD'),
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
+
+            'jaccounts.*.credit' => [
+                Rule::excludeIf($invoice->currency === 'USD'),
+                'nullable',
+                'numeric',
+                'min:0',
+            ],
+
+            'jaccounts.*.remarks' => [
+                Rule::excludeIf($invoice->currency === 'USD'),
+                'nullable',
+                'string',
+            ],
+        ]);
+
+        if ($invoice->currency === 'BDT') {
+
+            $totalDebit = collect($validated['jaccounts'])->sum(function ($row) {
+                return (float) ($row['debit'] ?? 0);
+            });
+
+            $totalCredit = collect($validated['jaccounts'])->sum(function ($row) {
+                return (float) ($row['credit'] ?? 0);
+            });
+
+            if (round($totalDebit, 2) !== round($totalCredit, 2)) {
+                return back()
+                    ->withErrors([
+                        'jaccounts' => 'Total Debit and Credit must be equal.'
+                    ])
+                    ->withInput();
+            }
+        }
+
+        try {
+
+            DB::transaction(function () use ($invoice, $validated) {
+
+                /**
+                 * BDT: post the sales journal (manual COA rows only — no auto fill).
+                 * USD: no journal (existing behaviour).
+                 */
+                if ($invoice->currency === 'BDT') {
+
+                    $journal = JournalEntry::create([
+                        'voucher_no'       => $this->generateJournalNo(),
+                        'transaction_date' => $invoice->invoice_date,
+                        'transaction_type' => 'sale',
+                        'description'      => $invoice->notes,
+                    ]);
+
+                    $invoice->update([
+                        'journal_entry_id' => $journal->id,
+                    ]);
+
+                    foreach ($validated['jaccounts'] as $row) {
+
+                        if (($row['debit'] ?? 0) == 0 && ($row['credit'] ?? 0) == 0) {
+                            continue;
+                        }
+
+                        JournalEntryDetail::create([
+                            'journal_entry_id' => $journal->id,
+                            'account_id'       => $row['account_id'],
+                            'debit'            => $row['debit'] ?? 0,
+                            'credit'           => $row['credit'] ?? 0,
+                            'remarks'          => $row['remarks'] ?? null,
+                        ]);
+
+                        $account = ChartOfAccount::find($row['account_id']);
+
+                        $debit  = $row['debit'] ?? 0;
+                        $credit = $row['credit'] ?? 0;
+
+                        $balanceChange = 0;
+
+                        switch ($account->account_type) {
+
+                            case 'Asset':
+                            case 'Expense':
+                                $balanceChange = $debit - $credit;
+                                break;
+
+                            case 'Liability':
+                            case 'Equity':
+                            case 'Income':
+                                $balanceChange = $credit - $debit;
+                                break;
+                        }
+
+                        $account->increment('current_balance', $balanceChange);
+                    }
+                }
+
+                $invoice->update([
+                    'status' => 'approved',
+                ]);
+            });
+
+            return redirect()
+                ->route('invoice')
+                ->with('success', 'Invoice approved successfully.');
+
+        } catch (\Exception $e) {
+
+            Log::error('Invoice Approve Failed', [
+                'message' => $e->getMessage(),
+                'line'    => $e->getLine(),
+            ]);
+
+            throw $e;
+        }
     }
 
     /**
@@ -462,53 +601,7 @@ class InvoiceController extends Controller
             'items.*.quantity'   => 'required|integer|min:1',
             'items.*.unit_price' => 'required|numeric|min:0',
             'items.*.remarks'    => 'nullable|string',
-
-            // Only for BDT
-            'jaccounts' => [
-                Rule::requiredIf($request->currency === 'BDT'),
-                Rule::excludeIf($request->currency === 'USD'),
-                'array',
-                'min:2',
-            ],
-
-            'jaccounts.*.account_id' => [
-                Rule::excludeIf($request->currency === 'USD'),
-                'required',
-                'exists:chart_of_accounts,id',
-            ],
-
-            'jaccounts.*.debit' => [
-                Rule::excludeIf($request->currency === 'USD'),
-                'nullable',
-                'numeric',
-                'min:0',
-            ],
-
-            'jaccounts.*.credit' => [
-                Rule::excludeIf($request->currency === 'USD'),
-                'nullable',
-                'numeric',
-                'min:0',
-            ],
-
-            'jaccounts.*.remarks' => [
-                Rule::excludeIf($request->currency === 'USD'),
-                'nullable',
-                'string',
-            ],
         ]);
-
-        if ($validated['currency'] === 'BDT') {
-
-            $totalDebit  = collect($request->jaccounts)->sum('debit');
-            $totalCredit = collect($request->jaccounts)->sum('credit');
-
-            if ($totalDebit != $totalCredit) {
-                return back()->withErrors([
-                    'jaccounts' => 'Debit and Credit must be equal'
-                ]);
-            }
-        }
 
         $validated['invoice_date'] = Carbon::createFromFormat(
             'd-m-Y',
@@ -523,8 +616,6 @@ class InvoiceController extends Controller
 
             /* -------- UPDATE VOUCHER -------- */
         DB::transaction(function () use ($updateData, $validated) {
-
-            $oldCurrency = $updateData->getOriginal('currency');
 
             $updateData->update([
                 'invoice_no'        => $validated['invoice_no'],
@@ -572,150 +663,10 @@ class InvoiceController extends Controller
             }
 
             /**
-             * UPDATE JOURNAL
+             * Journal entry is NOT touched here.
+             * Draft invoices have no journal yet (BDT journal is created on approve),
+             * and non-draft invoices are already blocked above.
              */
-
-            $newCurrency = $validated['currency'];
-
-            if ($oldCurrency === 'BDT' && $newCurrency === 'USD') {
-
-                return back()->withErrors([
-                    'currency' => 'BDT invoice cannot be converted to USD.'
-                ]);
-            }
-
-            /**
-             * =========================
-             * CASE: USD -> BDT (NEW JOURNAL + DETAILS)
-             * =========================
-             */
-            if ($oldCurrency === 'USD' && $newCurrency === 'BDT') {
-
-                $journal = JournalEntry::create([
-                    //'voucher_no'       => $this->generateJournalNo(),
-                    'transaction_date' => $validated['invoice_date'],
-                    'transaction_type' => 'sale',
-                    'description'      => 'Invoice #' . $validated['invoice_no']
-                ]);
-
-                $journal->voucher_no =
-                    'JV-' . date('Y') . '-' . str_pad($journal->id, 4, '0', STR_PAD_LEFT);
-
-                $journal->save();
-
-                $updateData->update([
-                    'journal_entry_id' => $journal->id
-                ]);
-
-                foreach ($validated['jaccounts'] as $row) {
-
-                    if (($row['debit'] ?? 0) == 0 && ($row['credit'] ?? 0) == 0) {
-                        continue;
-                    }
-
-                    JournalEntryDetail::create([
-                        'journal_entry_id' => $journal->id,
-                        'account_id'       => $row['account_id'],
-                        'debit'            => $row['debit'] ?? 0,
-                        'credit'           => $row['credit'] ?? 0,
-                        'remarks'          => $row['remarks'] ?? null,
-                    ]);
-
-                    $account = ChartOfAccount::find($row['account_id']);
-
-                    $debit  = $row['debit'] ?? 0;
-                    $credit = $row['credit'] ?? 0;
-
-                    $balanceChange = 0;
-
-                    switch ($account->account_type) {
-
-                        case 'Asset':
-                        case 'Expense':
-                            $balanceChange = $debit - $credit;
-                            break;
-
-                        case 'Liability':
-                        case 'Equity':
-                        case 'Income':
-                            $balanceChange = $credit - $debit;
-                            break;
-                    }
-
-                    $account->increment('current_balance', $balanceChange);
-                }
-            }
-
-            if ($oldCurrency === 'BDT' && $newCurrency === 'BDT' && $updateData->journal_entry_id){
-                // BDT -> BDT
-                $journal = JournalEntry::with('details')->findOrFail($updateData->journal_entry_id);
-
-                if ($journal) {
-                    // Rollback previous balances
-                    foreach ($journal->details as $oldDetail) {
-                        $account = ChartOfAccount::find($oldDetail->account_id);
-                        if (!$account) continue;
-
-                        $balanceChange = 0;
-                        switch ($account->account_type) {
-                            case 'Asset':
-                            case 'Expense':
-                                $balanceChange = ($oldDetail->credit ?? 0) - ($oldDetail->debit ?? 0);
-                                break;
-                            case 'Liability':
-                            case 'Equity':
-                            case 'Income':
-                                $balanceChange = ($oldDetail->debit ?? 0) - ($oldDetail->credit ?? 0);
-                                break;
-                        }
-
-                        $account->increment('current_balance', $balanceChange * -1);
-                        //$account->decrement('current_balance', -$balanceChange); // revert old balance
-                    }
-
-                    // Update journal entry
-                    $journal->update([
-                        'transaction_date' => $validated['invoice_date'],
-                    ]);
-
-                    // Delete old details
-                    $journal->details()->delete();
-
-                    // Add new details and update balances
-                    foreach ($validated['jaccounts'] as $row) {
-                        if (($row['debit'] ?? 0) == 0 && ($row['credit'] ?? 0) == 0) continue;
-
-                        JournalEntryDetail::create([
-                            'journal_entry_id' => $journal->id,
-                            'account_id'       => $row['account_id'],
-                            'debit'            => $row['debit'] ?? 0,
-                            'credit'           => $row['credit'] ?? 0,
-                            'remarks'          => $row['remarks'] ?? null,
-                        ]);
-
-                        $account = ChartOfAccount::find($row['account_id']);
-                        if (!$account) continue;
-
-                        $debit  = $row['debit'] ?? 0;
-                        $credit = $row['credit'] ?? 0;
-
-                        $balanceChange = 0;
-                        switch ($account->account_type) {
-                            case 'Asset':
-                            case 'Expense':
-                                $balanceChange = $debit - $credit;
-                                break;
-                            case 'Liability':
-                            case 'Equity':
-                            case 'Income':
-                                $balanceChange = $credit - $debit;
-                                break;
-                        }
-
-                        $account->increment('current_balance', $balanceChange);
-                    }
-                }
-            }
 
         });
 
@@ -744,6 +695,13 @@ class InvoiceController extends Controller
         $invoice = Invoice::with('payments')->findOrFail($id);
 
         $totalPaid = $invoice->payments()->sum('amount');
+
+        // Approved invoices must never be hard-deleted (they are posted to the ledger).
+        if ($invoice->status === 'approved') {
+            return back()->withErrors([
+                'error' => 'Cannot delete invoice. This invoice is approved.'
+            ]);
+        }
 
         // Fully paid check
         if ($totalPaid >= $invoice->total_amount) {
@@ -968,7 +926,11 @@ class InvoiceController extends Controller
 
         if ($paidAmount <= 0) {
 
-            $status = 'Unpaid';
+            $status = match ($invoice->status) {
+                'draft'   => 'Awaiting for Approve',
+                'approved' => 'Approved (Unpaid)',
+                default   => 'Unpaid',
+            };
 
         } elseif ($dueAmount <= 0) {
 

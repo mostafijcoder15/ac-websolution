@@ -26,6 +26,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 interface Journal {
     id: number
     voucher_no: string
+    description?: string | null
     transaction_type: string
     transaction_date: string
     total_debit: number | string
@@ -63,8 +64,18 @@ function filter() {
 }
 
 function reset() {
-    form.reset() // reset all fields
-    router.get(route('journal_entries')) // no params sent
+    form.reset()
+    router.get(route('journal_entries'))
+}
+
+function downloadPdf() {
+    const params = new URLSearchParams()
+    if (form.voucher_no)       params.set('voucher_no',       form.voucher_no)
+    if (form.transaction_type) params.set('transaction_type', form.transaction_type)
+    if (form.from_date)        params.set('from_date',        form.from_date)
+    if (form.to_date)          params.set('to_date',          form.to_date)
+
+    window.open(`/journal-entries/pdf?${params.toString()}`, '_blank')
 }
 
 function confirmDelete(id:any) {
@@ -96,6 +107,7 @@ const transactionTypeCycleLabel = (cycle) => {
   if (cycle === 'payment') return 'Payment'
   if (cycle === 'receipt') return 'Receipt'
   if (cycle === 'approved') return 'Approval'
+  if (cycle === 'contra') return 'Contra'
   return '-'
 }
 
@@ -211,6 +223,7 @@ onBeforeUnmount(() => {
                                     <option value="purchase">Purchase</option>
                                     <option value="receipt">Receipt</option>
                                     <option value="payment">Payment</option>
+                                    <option value="contra">Contra</option>
                                 </select>
                             </div>
 
@@ -248,6 +261,13 @@ onBeforeUnmount(() => {
                 </h2>
                 <!-- Right Side Buttons -->
                 <div class="ml-auto flex gap-2">
+                    <button
+                        type="button"
+                        @click="downloadPdf"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 hover:bg-green-700 text-white text-sm font-semibold rounded-lg shadow transition"
+                    >
+                        ⬇ PDF
+                    </button>
                     <Link :href="`journal-entries/create`" class="text-end "><button class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">Add New </button></Link>
                 </div>
             </div>
@@ -259,6 +279,7 @@ onBeforeUnmount(() => {
                                 Sl
                             </th>
                             <th class="px-4 py-2 border">Journal No</th>
+                            <th class="px-4 py-2 border">Description</th>
                             <th class="px-4 py-2 border">Transaction Type</th>
                             <th class="px-4 py-2 border">Transaction Date</th>
                             <th class="px-4 py-2 border">Total Debit</th>
@@ -268,7 +289,7 @@ onBeforeUnmount(() => {
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         <tr v-if="!props.journals.data || props.journals.data.length === 0">
-                            <td colspan="8" class="text-center py-4 text-red-600 font-medium">
+                            <td colspan="9" class="text-center py-4 text-red-600 font-medium">
                                ⚠️ No data found
                             </td>
                         </tr>
@@ -280,6 +301,9 @@ onBeforeUnmount(() => {
                             <td class="px-4 py-3 border">
                                 <div class="font-medium text-gray-900">{{ journal.voucher_no }}</div>
                             </td>
+                            <td class="px-4 py-3 border">
+                                <div class="text-gray-700">{{ journal.description || '—' }}</div>
+                            </td>
                             <td class="px-4 py-2 border">
                                  <span
                                     class="inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium"
@@ -288,7 +312,8 @@ onBeforeUnmount(() => {
                                         'border-purple-200 bg-purple-50 text-purple-700': journal.transaction_type === 'purchase',
                                         'border-green-200 bg-green-50 text-green-700': journal.transaction_type === 'receipt',
                                         'border-red-200 bg-red-50 text-red-700': journal.transaction_type === 'payment',
-                                        'border-orange-200 bg-orange-50 text-orange-700': journal.transaction_type === 'approved'
+                                        'border-orange-200 bg-orange-50 text-orange-700': journal.transaction_type === 'approved',
+                                        'border-teal-200 bg-teal-50 text-teal-700': journal.transaction_type === 'contra'
                                     }"> {{ transactionTypeCycleLabel(journal.transaction_type) }}
 
                                 </span>

@@ -5,7 +5,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
 import { Head, Link, router, useForm} from '@inertiajs/vue3';
-import { Edit, Trash2, Eye , BadgeDollarSign, FileDown} from 'lucide-vue-next'
+import { Edit, Trash2, Eye , BadgeDollarSign, FileDown, CircleCheckBig } from 'lucide-vue-next'
 import dayjs from "dayjs";
 import flatpickr from 'flatpickr'
 
@@ -42,6 +42,16 @@ function filter() {
 function reset() {
     form.reset()
     router.get('/invoice')
+}
+
+function downloadPdf() {
+    const params = new URLSearchParams()
+    if (form.search)    params.set('search',    form.search)
+    if (form.from_date) params.set('from_date', form.from_date)
+    if (form.to_date)   params.set('to_date',   form.to_date)
+    if (form.status)    params.set('status',    form.status)
+
+    window.open(`/invoice/list-pdf?${params.toString()}`, '_blank')
 }
 
 function confirmDelete(id:any) {
@@ -123,8 +133,9 @@ onBeforeUnmount(() => {
 
 const getStatusBadgeClass = (status) => {
     const classes = {
-        draft: 'bg-gray-100 text-gray-700',
+        draft: 'bg-indigo-100 text-indigo-700',
         sent: 'bg-blue-100 text-blue-700',
+        approved: 'bg-green-100 text-green-800',
         partial: 'bg-yellow-100 text-yellow-700',
         paid: 'bg-green-100 text-green-700',
         overdue: 'bg-red-100 text-red-700',
@@ -139,8 +150,9 @@ const statusLabel = (status) => {
 
   const val = status.toLowerCase()
 
-    if (val === 'draft') return 'Draft'
+    if (val === 'draft') return 'Awaiting for Approve'
     if (val === 'sent') return 'Sent'
+    if (val === 'approved') return 'Approved'
     if (val === 'partial') return 'Partial'
     if (val === 'paid') return 'Paid'
     if (val === 'overdue' || val === 'due') return 'Due'
@@ -258,9 +270,9 @@ const billingCurrency = (currency) => {
                                     >
                                     <option value="">All Status</option>
                                     <option value="draft">Draft</option>
+                                    <option value="approved">Approved</option>
                                     <option value="paid">Paid</option>
                                     <option value="partial">Partial</option>
-                                    <option value="due">Due</option>
                                 </select>
                             </div>
                             <div class="md:col-span-2 flex gap-2">
@@ -288,6 +300,13 @@ const billingCurrency = (currency) => {
                     🏦 Invoices List
                 </h2>
                 <div class="ml-auto flex gap-2">
+                    <!-- <button
+                        type="button"
+                        @click="downloadPdf"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 bg-green-600 text-white text-sm font-semibold rounded-lg shadow hover:bg-green-700 transition"
+                    >
+                        <FileDown class="w-4 h-4" /> PDF
+                    </button> -->
                     <Link :href="`invoice/create`" class="text-end">
                     <button
                         class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900">
@@ -300,19 +319,19 @@ const billingCurrency = (currency) => {
 
             <!-- Table -->
             <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-                <table class="min-w-full border-collapse text-left text-sm">
+                <table class="w-full min-w-[1100px] border-collapse text-left text-sm">
                     <thead class="sticky top-0 bg-blue-900 text-gray-100 text-bold">
                         <tr>
-                            <th class="px-4 py-2 border">SL</th>
-                            <th class="px-4 py-2 border">Invoice</th>
-                            <th class="px-4 py-2 border">Client</th>
-                            <th class="px-4 py-2 border">Date</th>
-                            <th class="px-4 py-2 border text-left">Total</th>
-                            <th class="px-4 py-2 border text-left">Paid</th>
-                            <th class="px-4 py-2 border text-left">Due</th>
+                            <th class="w-12 px-4 py-2 border">SL</th>
+                            <th class="min-w-[130px] px-4 py-2 border">Invoice</th>
+                            <th class="min-w-[170px] px-4 py-2 border">Client</th>
+                            <th class="min-w-[130px] px-4 py-2 border">Date</th>
+                            <th class="min-w-[110px] px-4 py-2 border text-left">Total</th>
+                            <th class="min-w-[110px] px-4 py-2 border text-left">Paid</th>
+                            <th class="min-w-[110px] px-4 py-2 border text-left">Due</th>
                             <!-- <th class="px-4 py-2 border">Due Date</th> -->
-                            <th class="px-4 py-2 border">Status</th>
-                            <th class="px-4 py-2 border text-center">Actions</th>
+                            <th class="min-w-[150px] px-4 py-2 border">Status</th>
+                            <th class="min-w-[230px] px-4 py-2 border text-center">Actions</th>
                         </tr>
                     </thead>
 
@@ -331,7 +350,7 @@ const billingCurrency = (currency) => {
                                 {{ ((invoices.current_page || 1) - 1) * (invoices.per_page || 40) + index + 1 }}
                             </td>
 
-                            <td class="px-4 py-2 border font-medium text-gray-900">
+                            <td class="px-4 py-2 border font-medium whitespace-nowrap text-gray-900">
                                 {{ invoice.invoice_no }}
                             </td>
 
@@ -339,11 +358,11 @@ const billingCurrency = (currency) => {
                                 {{ invoice.client_name }}
                             </td>
 
-                            <td class="px-4 py-2 border text-gray-900">
+                            <td class="px-4 py-2 border whitespace-nowrap text-gray-900">
                                 {{ dayjs(invoice.invoice_date).format('MMMM D, YYYY') }}
                             </td>
 
-                            <td class="px-4 py-2 border text-gray-900 text-center">
+                            <td class="px-4 py-2 border text-gray-900 text-center whitespace-nowrap">
                                 <span
                                     :class="[
                                         'px-2 py-1 rounded-full text-xs font-semibold',
@@ -355,7 +374,7 @@ const billingCurrency = (currency) => {
                                 {{ invoice.total_amount }}
                             </td>
 
-                            <td class="px-4 py-2 border text-green-900">
+                            <td class="px-4 py-2 border text-green-900 whitespace-nowrap">
 
                                 <span
                                     :class="[
@@ -368,7 +387,7 @@ const billingCurrency = (currency) => {
                                 {{ invoice.paid_amount }}
 
                             </td>
-                            <td class="px-4 py-2 border text-red-900">
+                            <td class="px-4 py-2 border text-red-900 whitespace-nowrap">
 
                                 <span
                                     :class="[
@@ -387,7 +406,7 @@ const billingCurrency = (currency) => {
                             </td> -->
 
                             <!-- Status -->
-                            <td class="px-4 py-2 border text-gray-900">
+                            <td class="px-4 py-2 border text-gray-900 whitespace-nowrap">
                                 <span
                                     class="px-3 py-1 text-xs rounded-full font-medium"
                                     :class="getStatusBadgeClass(invoice.status)"
@@ -397,33 +416,57 @@ const billingCurrency = (currency) => {
                             </td>
 
                             <!-- Actions -->
-                            <td class="px-4 py-2 border">
-                                <div class="flex items-center gap-2">
-                                    <Link :href="`/payment/create/${invoice.id}`"
-                                        class="text-green-600 hover:text-green-800 border border-green-200 px-3 py-1.5 rounded-md hover:bg-green-50">
-                                        <BadgeDollarSign class="w-5 h-5" />
+                            <td class="px-3 py-2 border">
+                                <div class="flex items-center justify-start gap-1.5 whitespace-nowrap">
+
+                                    <!-- Approve: shown only for unapproved invoices (Payment hidden until approved) -->
+                                    <Link v-if="!invoice.is_approved"
+                                        :href="`/invoice/approve/${invoice.id}`"
+                                        title="Approve Invoice"
+                                        class="inline-flex h-7 items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-600 hover:text-white"
+                                    >
+                                        <CircleCheckBig class="h-3.5 w-3.5" /> Approve
                                     </Link>
-                                    <Link :href="`invoice/edit/${invoice.id}`">
-                                        <button class="text-blue-600 hover:text-green-800 rounded-md border border-blue-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
-                                        <Edit class="w-5 h-5" />
+
+                                    <!-- Payment: shown only after approval -->
+                                    <template v-if="invoice.is_approved">
+                                        <Link
+                                            :href="`/payment/create/${invoice.id}`"
+                                            title="Receive Payment"
+                                            class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-green-200 text-green-600 transition-colors hover:bg-green-600 hover:text-white"
+                                        >
+                                            <BadgeDollarSign class="h-3.5 w-3.5" />
+                                        </Link>
+                                    </template>
+
+                                    <Link :href="`invoice/edit/${invoice.id}`" title="Edit Invoice">
+                                        <button class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-blue-200 text-blue-600 transition-colors hover:bg-blue-600 hover:text-white">
+                                            <Edit class="h-3.5 w-3.5" />
                                         </button>
                                     </Link>
 
-                                    <Link :href="`invoice/show/${invoice.id}`">
-                                        <button class="text-green-600 hover:text-green-800 rounded-md border border-green-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
-                                        <Eye class="w-5 h-5" />
+                                    <Link :href="`invoice/show/${invoice.id}`" title="View Invoice">
+                                        <button class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 transition-colors hover:bg-slate-600 hover:text-white">
+                                            <Eye class="h-3.5 w-3.5" />
                                         </button>
                                     </Link>
-                                    <button  @click="confirmDelete(invoice.id)" class="text-red-600 hover:text-red-800 rounded-md border border-blue-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
-                                    <Trash2 class="w-5 h-5" />
+
+                                    <button
+                                        v-if="!invoice.is_approved"
+                                        @click="confirmDelete(invoice.id)"
+                                        title="Delete Invoice"
+                                        class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-200 text-red-600 transition-colors hover:bg-red-600 hover:text-white"
+                                    >
+                                        <Trash2 class="h-3.5 w-3.5" />
                                     </button>
 
                                     <a
                                         :href="`/invoice/pdf/${invoice.id}`"
                                         target="_blank"
+                                        title="Download PDF"
                                     >
-                                        <button class="text-blue-600 hover:text-blue-800 rounded-md border border-blue-200 px-3 py-1.5 text-xs font-medium hover:bg-blue-50">
-                                        <FileDown class="w-5 h-5" />
+                                        <button class="inline-flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 text-gray-600 transition-colors hover:bg-gray-600 hover:text-white">
+                                            <FileDown class="h-3.5 w-3.5" />
                                         </button>
                                     </a>
                                 </div>

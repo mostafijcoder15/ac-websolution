@@ -78,6 +78,12 @@ const formatCurrency = (value: number) => {
                         </button>
                     </Link>
 
+                    <a :href="`/purchase/details-pdf/${voucher.id}`"
+                       target="_blank"
+                       class="px-4 py-2 bg-orange-500 hover:bg-orange-600 rounded-lg text-sm font-medium text-white transition">
+                        ⬇ PDF
+                    </a>
+
                     <Link :href="`/purchase/edit/${voucher.id}`">
                         <button class="px-4 py-2 bg-green-600 hover:bg-green-700 rounded-lg text-sm font-medium">
                             Edit Purchase

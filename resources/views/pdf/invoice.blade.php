@@ -446,8 +446,8 @@
                         <div class="card-header">Invoice Details</div>
                         <div class="card-body">
                             <div class="detail-row"><span class="detail-label">Invoice Date</span><span>: {{ \Carbon\Carbon::parse($invoice->invoice_date)->format('d M Y') }}</span></div>
-                            <div class="detail-row"><span class="detail-label">Due Date</span><span>: {{ \Carbon\Carbon::parse($invoice->due_date)->format('d M Y') }}4</span></div>
-                            <div class="detail-row"><span class="detail-label">Status</span><span>: Fully Paid</span></div>
+                            <div class="detail-row"><span class="detail-label">Due Date</span><span>: {{ $invoice->due_date ? \Carbon\Carbon::parse($invoice->due_date)->format('d M Y') : '—' }}</span></div>
+                            <div class="detail-row"><span class="detail-label">Status</span><span>: {{ $invoice->status }}</span></div>
                         </div>
                     </div>
                 </td>

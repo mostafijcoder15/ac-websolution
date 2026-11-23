@@ -181,12 +181,12 @@ const transactionTypeCycleLabel = (cycle) => {
                         <!-- ================= PAYMENT + BANK INFO ================= -->
                         <div class="bg-white border rounded-xl p-6 shadow-sm space-y-3">
                             <p class="text-sm font-semibold text-indigo-900 border-b pb-2">
-                                Payment Information
+                                Receipt Information
                             </p>
 
                             <!-- Payment Type -->
                             <div>
-                                <p class="text-xs text-gray-500">Payment Type</p>
+                                <p class="text-xs text-gray-500">Receive Type</p>
                                 <span
                                     class="inline-flex mt-1 rounded-full border px-3 py-1 text-xs font-medium"
                                     :class="{

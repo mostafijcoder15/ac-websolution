@@ -24,15 +24,12 @@
     // Per-employee PF override: { employee_id: pf_policy_id }
     const pfOverrides = ref<Record<number, number | null>>({})
 
-    // Per-employee Income Tax override: { employee_id: amount }
-    const incomeTaxOverrides = ref<Record<number, number>>({})
-
     const form = useForm({
         month:        new Date().getMonth() + 1,
         year:         currentYear,
         employee_ids: [],
         pf_overrides: {},
-        income_taxes: {},   // ✅ নতুন ফিল্ড
+        income_taxes: {},   // ✅ Income Tax — submit এ পূরণ হয়
     })
 
     const months = [
@@ -60,12 +57,23 @@
     // ─── PF Helpers ──────────────────────────────────────────────────
 
     // Employee এর effective policy (override বা default)
+    // ⚠️ override value `null` মানে ইউজার explicitly "No PF" বেছেছে — ওই মাসে PF কাটবে না।
+    // তাই null হলে default policy তে fallback করা যাবে না। শুধু কখনো override সেট না হলে
+    // (undefined) তখনই employee এর default policy ধরা হবে।
     function getEffectivePolicy(emp) {
-        const overrideId = pfOverrides.value[emp.id]
-        if (overrideId) {
-            return props.pf_policies.find(p => p.id === overrideId) ?? null
+        if (emp.id in pfOverrides.value) {
+            const overrideId = pfOverrides.value[emp.id]
+            return overrideId
+                ? (props.pf_policies.find(p => p.id === overrideId) ?? null)
+                : null   // ← "No PF" explicitly selected
         }
         return props.pf_policies.find(p => p.id === emp.pf_policy_id) ?? null
+    }
+
+    // Select box এর value — null ("No PF") হলে '' দেখাবে, default policy তে ফিরে যাবে না
+    function getSelectedPfValue(emp) {
+        if (emp.id in pfOverrides.value) return pfOverrides.value[emp.id] ?? ''
+        return emp.pf_policy_id ?? ''
     }
 
     function getPfEmployee(emp): number {
@@ -79,16 +87,36 @@
 
     // ─── Income Tax Helpers ─────────────────────────────────────────
 
-    // emp.income_tax থাকলে সেটাকে default হিসেবে ধরা হয়, override থাকলে override জিতবে
-    function getIncomeTax(emp): number {
-        const overrideVal = incomeTaxOverrides.value[emp.id]
-        if (overrideVal !== undefined) return parseFloat(overrideVal as any) || 0
-        return parseFloat(emp.income_tax ?? 0) || 0
+    // Per-employee raw input text track করছি — টাইপ করার সময় parseFloat দিয়ে
+    // ভ্যালু replace করে দিলে "0." → "0" হয়ে যায়, decimal লেখা যায় না, খালি
+    // করলে সাথে সাথে "0" বসে যায়। তাই raw string রাখা হচ্ছে, parse হবে শুধু হিসাবের সময়।
+    const incomeTaxInputs = ref<Record<number, string>>({})
+
+    // Input box তে এখন যা দেখাবে — ইউজারের টাইপ করা লেখা না থাকলে backend এর default (0)
+    function getIncomeTaxRaw(emp): string {
+        if (emp.id in incomeTaxInputs.value) return incomeTaxInputs.value[emp.id]
+        return String(emp.income_tax ?? 0)
     }
 
     function onTaxChange(empId: number, value: string) {
-        const num = parseFloat(value)
-        incomeTaxOverrides.value[empId] = isNaN(num) ? 0 : num
+        // খালি হলে খালিই থাকবে — জোর করে "0" বসানো হবে না
+        incomeTaxInputs.value[empId] = value
+    }
+
+    // Focus এ field এ শুধু "0" থাকলে clear করে দিচ্ছি — টাইপ করতেই সেটা replace হয়ে যাবে
+    function onTaxFocus(emp) {
+        if (getIncomeTaxRaw(emp) === '0') {
+            incomeTaxInputs.value[emp.id] = ''
+        }
+    }
+
+    // হিসাবের জন্য numeric value — খালি/invalid হলে 0
+    function getIncomeTax(emp): number {
+        if (emp.id in incomeTaxInputs.value) {
+            const num = parseFloat(incomeTaxInputs.value[emp.id])
+            return isNaN(num) ? 0 : Math.max(0, num)
+        }
+        return parseFloat(emp.income_tax ?? 0) || 0
     }
 
     // ─── Net Salary (PF + Income Tax বাদ দিয়ে) ───────────────────────
@@ -168,7 +196,13 @@
     function submit() {
         form.employee_ids = selectedEmployees.value
         form.pf_overrides = pfOverrides.value
-        form.income_taxes = incomeTaxOverrides.value   // ✅ ট্যাক্স ডেটা পাঠানো হচ্ছে
+        // ✅ Income Tax — selected employee দের জন্য numeric value সবসময় পাঠাবো
+        // (কেউ manually টাইপ না করলেও default 0 যাবে — backend আর guess করবে না)
+        const taxes: Record<number, number> = {}
+        selectedEmpObjects.value.forEach(e => {
+            taxes[Number(e.id)] = getIncomeTax(e)
+        })
+        form.income_taxes = taxes
         form.post(route('payroll.generate'))
     }
 </script>
@@ -364,7 +398,7 @@
                                         <!-- PF Policy Dropdown -->
                                         <td class="px-3 py-2.5 text-center" @click.stop>
                                             <select
-                                                :value="pfOverrides[emp.id] ?? emp.pf_policy_id ?? ''"
+                                                :value="getSelectedPfValue(emp)"
                                                 @change="onPfChange(emp.id, ($event.target as HTMLSelectElement).value)"
                                                 class="text-xs rounded border border-indigo-200 px-2 py-1
                                                        bg-white text-gray-700 focus:outline-none focus:ring-1
@@ -390,8 +424,9 @@
                                                 type="number"
                                                 min="0"
                                                 step="0.01"
-                                                :value="incomeTaxOverrides[emp.id] ?? emp.income_tax ?? 0"
+                                                :value="getIncomeTaxRaw(emp)"
                                                 @input="onTaxChange(emp.id, ($event.target as HTMLInputElement).value)"
+                                                @focus="onTaxFocus(emp)"
                                                 placeholder="0.00"
                                                 class="w-24 text-xs text-right rounded border border-orange-200 px-2 py-1
                                                        bg-white text-gray-700 focus:outline-none focus:ring-1

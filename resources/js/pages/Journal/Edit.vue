@@ -32,7 +32,12 @@ const form = useForm({
     transaction_date: props.journal.transaction_date,
     transaction_type: props.journal.transaction_type,
     description: props.journal.description,
-    entries: props.journal.details
+    entries: props.journal.details?.map((d) => ({
+        account_id: d.account_id,
+        debit: d.debit ? Number(d.debit) : '',
+        credit: d.credit ? Number(d.credit) : '',
+        remarks: d.remarks ?? '',
+    })) ?? []
 })
 
 // ─── Error helpers ───────────────────────────────────────────────
@@ -58,7 +63,7 @@ const clearEntryError = (index: number, field: string) => {
 }
 
 const addRow = () => {
-    form.entries.push({ account_id: null, debit: 0, credit: 0, remarks: '' })
+    form.entries.push({ account_id: null, debit: '', credit: '', remarks: '' })
 }
 
 const removeRow = (index: number) => {
@@ -89,6 +94,14 @@ const submit = () => {
         toast.error("Debit & Credit must be equal")
         return
     }
+
+    // Normalize empty debit/credit ('' from untouched inputs) to 0 —
+    // Laravel's sum() crashes with TypeError on non-numeric strings.
+    form.entries = form.entries.map((r) => ({
+        ...r,
+        debit: Number(r.debit) || 0,
+        credit: Number(r.credit) || 0,
+    }))
 
     form.put(`/journal-entries/update/${props.journal.id}`, {
         onSuccess: () => {
@@ -294,6 +307,7 @@ const treeOptions = computed(() => {
                                     <td class="px-4 py-3 text-right align-top">
                                         <Input type="number" step="0.01"
                                             min="0"
+                                            placeholder="0.00"
                                             v-model.number="row.debit"
                                             :class="[
                                                 'text-right text-black bg-white',
@@ -310,6 +324,7 @@ const treeOptions = computed(() => {
 
                                     <td class="px-4 py-3 text-right align-top">
                                         <Input type="number" step="0.01"
+                                            placeholder="0.00"
                                             v-model.number="row.credit"
                                             min="0"
                                             :class="[

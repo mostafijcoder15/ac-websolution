@@ -36,6 +36,11 @@ const form = useForm({
     reference_no: '',
     notes: '',
 
+    // [ADD] Remittance sub-channel (frontend-only, NOT persisted).
+    // payment_method stays 'Remittance'; actual money lands in bank_* OR mobile_*
+    // columns exactly like before, so old rows + old backend keep working.
+    remittance_type: '',
+
     bank_id: '',
     branch_id: '',
     account_no: '',
@@ -47,8 +52,8 @@ const form = useForm({
     jaccounts: [
         {
             account_id: null,
-            debit: 0,
-            credit: 0,
+            debit: '',
+            credit: '',
             remarks: '',
         },
     ],
@@ -100,7 +105,7 @@ const paymentStatus = computed(() => {
 //Journal
 
 const addAccountRow = () => {
-    form.jaccounts.push({ account_id: null, debit: 0, credit: 0, remarks: '' });
+    form.jaccounts.push({ account_id: null, debit: '', credit: '', remarks: '' });
 };
 
 const removeAccountRow = (index: number) => {
@@ -150,6 +155,13 @@ const submit = () => {
     }
 
     // [CHANGE] Conditional required fields for bank-based payment methods
+    // [ADD] Remittance itself now only requires the channel choice;
+    // bank fields are required only when channel === 'Bank' (via showBankFields)
+    if (isRemittance.value && !form.remittance_type) {
+        form.setError('remittance_type', 'Please select remittance receive via (Bank / Mobile Wallet)');
+        hasClientError = true;
+    }
+
     if (showBankFields.value) {
         if (!form.bank_id) {
             form.setError('bank_id', 'Bank is required');
@@ -191,6 +203,14 @@ const submit = () => {
         toast.error('Journal entry must be balanced (Debit = Credit)');
         return;
     }
+
+    // Normalize empty debit/credit ('' from untouched inputs) to 0 —
+    // Laravel's sum() crashes with TypeError on non-numeric strings.
+    form.jaccounts = form.jaccounts.map((r) => ({
+        ...r,
+        debit: Number(r.debit) || 0,
+        credit: Number(r.credit) || 0,
+    }));
 
     form.post('/payment/store', {
         preserveScroll: true,
@@ -254,8 +274,17 @@ const submit = () => {
 //   })
 // }
 
+// [ADD] true only when Receive Method === Remittance (existing values untouched)
+const isRemittance = computed(() => form.payment_method === 'Remittance');
+
 const showBankFields = computed(() => {
-    return ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque'].includes(form.payment_method);
+    // [CHANGE] Remittance removed from the flat list; it now shows bank
+    // fields ONLY when remittance_type === 'Bank' (ager moto bank info).
+    // All other methods behave exactly as before.
+    return (
+        ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque'].includes(form.payment_method) ||
+        (isRemittance.value && form.remittance_type === 'Bank')
+    );
 });
 
 const setAccountNo = () => {
@@ -269,7 +298,9 @@ const setAccountNo = () => {
 };
 
 const showMobileBankFields = computed(() => {
-    return form.payment_method === 'Mobile Banking';
+    // [CHANGE] Mobile block now also opens for Remittance + Mobile Wallet,
+    // reusing the exact same mobile_bank/mobile_account fields (bank er moto).
+    return form.payment_method === 'Mobile Banking' || (isRemittance.value && form.remittance_type === 'Mobile Wallet');
 });
 
 const setMobileAccount = () => {
@@ -285,6 +316,24 @@ const setMobileAccount = () => {
 const onPaymentTypeChange = () => {
     form.clearErrors('payment_method');
 
+    // [ADD] leaving Remittance clears the channel choice
+    if (!isRemittance.value && form.remittance_type) {
+        form.remittance_type = '';
+        form.clearErrors('remittance_type');
+    }
+
+    // [ADD] switching TO Remittance clears both groups so the user must
+    // pick a channel first (no stale bank/mobile values leak across)
+    if (isRemittance.value && !form.remittance_type) {
+        form.bank_id = '';
+        form.branch_id = '';
+        form.account_no = '';
+        form.mobile_bank_id = '';
+        form.mobile_account_id = '';
+        form.mobile_account_no = '';
+        form.clearErrors(['bank_id', 'branch_id', 'account_no', 'mobile_bank_id', 'mobile_account_id', 'mobile_account_no']);
+    }
+
     if (!showBankFields.value) {
         form.bank_id = '';
         form.branch_id = '';
@@ -297,6 +346,26 @@ const onPaymentTypeChange = () => {
         form.mobile_account_id = '';
         form.mobile_account_no = '';
         form.clearErrors(['mobile_bank_id', 'mobile_account_id', 'mobile_account_no']);
+    }
+};
+
+// [ADD] switching Bank <-> Mobile Wallet inside Remittance clears the
+// opposite group so bank_* and mobile_* are never mixed in one payment
+const onRemittanceTypeChange = () => {
+    form.clearErrors('remittance_type');
+
+    if (form.remittance_type === 'Bank') {
+        form.mobile_bank_id = '';
+        form.mobile_account_id = '';
+        form.mobile_account_no = '';
+        form.clearErrors(['mobile_bank_id', 'mobile_account_id', 'mobile_account_no']);
+    }
+
+    if (form.remittance_type === 'Mobile Wallet') {
+        form.bank_id = '';
+        form.branch_id = '';
+        form.account_no = '';
+        form.clearErrors(['bank_id', 'branch_id', 'account_no']);
     }
 };
 
@@ -380,11 +449,11 @@ const billingCurrency = (cycle) => {
 </script>
 
 <template>
-    <Head class="font-medium text-indigo-900" title="Add Payment" />
+    <Head class="font-medium text-indigo-900" title="Add Receive Payment" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
             <div class="mt-4 mb-3 flex w-full items-center">
-                <h2 class="text-xl font-bold tracking-wide text-gray-800">🏦 Add Payment</h2>
+                <h2 class="text-xl font-bold tracking-wide text-gray-800">🏦 Add Receive Payment</h2>
                 <div class="ml-auto flex gap-2">
                     <Link :href="invoiceRoute()">
                         <button class="h-10 rounded-lg bg-red-600 px-5 py-2 font-semibold text-white shadow hover:bg-blue-900">Back</button>
@@ -462,7 +531,7 @@ const billingCurrency = (cycle) => {
                             <p v-if="hasError('amount')" class="text-xs text-red-500">{{ form.errors.amount }}</p>
                         </div>
                         <div class="grid gap-2">
-                            <Label class="font-medium text-indigo-900">Payment Date<span class="text-red-500">*</span></Label>
+                            <Label class="font-medium text-indigo-900">Receive Date<span class="text-red-500">*</span></Label>
                             <input
                                 ref="paymentDateInput"
                                 type="text"
@@ -477,7 +546,7 @@ const billingCurrency = (cycle) => {
                             <p v-if="hasError('payment_date')" class="text-xs text-red-500">{{ form.errors.payment_date }}</p>
                         </div>
                         <div class="grid gap-2">
-                            <Label class="font-medium text-indigo-900">Payment Method<span class="text-red-500">*</span></Label>
+                            <Label class="font-medium text-indigo-900">Receive Method<span class="text-red-500">*</span></Label>
                             <select
                                 v-model="form.payment_method"
                                 @change="onPaymentTypeChange"
@@ -495,9 +564,32 @@ const billingCurrency = (cycle) => {
                                 <option value="Bank Transfer">Bank Transfer</option>
                                 <option value="Card">Card</option>
                                 <option value="Mobile Banking">Mobile Banking</option>
+                                <option value="Remittance">Remittance</option>
                                 <option value="Other">Other</option>
                             </select>
                             <p v-if="hasError('payment_method')" class="text-xs text-red-500">{{ form.errors.payment_method }}</p>
+                        </div>
+                    </div>
+                    <!-- [ADD] Remittance channel selector: only visible when Receive Method = Remittance.
+                         Existing Receive Method options untouched. -->
+                    <div v-if="isRemittance" class="grid grid-cols-1 gap-6 md:grid-cols-3">
+                        <div class="grid gap-2">
+                            <Label class="font-medium text-indigo-900">Remittance Receive Via<span class="text-red-500">*</span></Label>
+                            <select
+                                v-model="form.remittance_type"
+                                @change="onRemittanceTypeChange"
+                                :class="[
+                                    'bg-color rounded-md border px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm',
+                                    hasError('remittance_type')
+                                        ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                        : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500',
+                                ]"
+                            >
+                                <option value="">-- Select channel --</option>
+                                <option value="Bank">Bank</option>
+                                <option value="Mobile Wallet">Mobile Wallet</option>
+                            </select>
+                            <p v-if="hasError('remittance_type')" class="text-xs text-red-500">{{ form.errors.remittance_type }}</p>
                         </div>
                     </div>
                     <div v-if="showBankFields" class="grid grid-cols-1 gap-6 md:grid-cols-3">
@@ -679,6 +771,7 @@ const billingCurrency = (cycle) => {
                                             type="number"
                                             step="0.01"
                                             min="0"
+                                            placeholder="0.00"
                                             v-model.number="row.debit"
                                             class="bg-white text-right text-black"
                                             style="background: white"
@@ -691,6 +784,7 @@ const billingCurrency = (cycle) => {
                                             step="0.01"
                                             v-model.number="row.credit"
                                             min="0"
+                                            placeholder="0.00"
                                             class="bg-white text-right text-black"
                                             style="background: white"
                                         />
@@ -738,7 +832,7 @@ const billingCurrency = (cycle) => {
                         :disabled="form.processing"
                     >
                         <LoaderCircle v-if="form.processing" class="mr-2 inline h-4 w-4 animate-spin" />
-                        Save Payment
+                        Save Receive Payment
                     </Button>
                 </form>
             </div>

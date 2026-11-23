@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
@@ -87,6 +88,45 @@ class TrialBalanceController extends Controller
             ]);
         }
 
+    }
+
+    /** Download Trial Balance as PDF */
+    public function downloadPdf(Request $request)
+    {
+        $asAtDate = null;
+        if (!empty($request->as_at_date)) {
+            try {
+                $asAtDate = Carbon::createFromFormat('d-m-Y', trim($request->as_at_date))->format('Y-m-d');
+            } catch (\Exception $e) { $asAtDate = null; }
+        }
+
+        $accountType  = $request->account_type;
+        $trialBalance = $this->getTrialBalance($asAtDate, $accountType);
+
+        $totals = [
+            'total_debit'    => collect($trialBalance)->sum('debit'),
+            'total_credit'   => collect($trialBalance)->sum('credit'),
+            'total_accounts' => count($trialBalance),
+            'difference'     => collect($trialBalance)->sum('debit') - collect($trialBalance)->sum('credit'),
+        ];
+
+        $filters = [];
+        if ($asAtDate)    $filters['as_at_date']  = Carbon::parse($asAtDate)->format('d M Y');
+        if ($accountType) $filters['account_type'] = $accountType;
+
+        $subtitle = count($filters)
+            ? implode(' | ', array_map(fn($k,$v) => ucfirst(str_replace('_',' ',$k)).': '.$v, array_keys($filters), array_values($filters)))
+            : 'All Accounts';
+
+        $pdf = Pdf::loadView('pdf.trial-balance', [
+            'trialBalance' => $trialBalance,
+            'totals'       => $totals,
+            'asAtLabel'    => $asAtDate ? 'As at ' . Carbon::parse($asAtDate)->format('d M Y') : 'All Time',
+            'generatedAt'  => now()->format('d M Y, h:i A'),
+            'subtitle'     => $subtitle,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download('trial-balance-' . now()->format('Ymd-His') . '.pdf');
     }
 
 

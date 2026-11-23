@@ -153,6 +153,46 @@ class ClientStatementController extends Controller
     }
 
     /**
+     * Download a client's invoices (Invoice tab data) as PDF
+     */
+    public function downloadInvoicesPdf(string $id)
+    {
+        $client = Client::findOrFail($id);
+
+        $invoices = $client->invoices()
+            ->withSum('payments', 'amount')
+            ->latest()
+            ->get();
+
+        $rows = $invoices->map(fn ($inv) => [
+            'invoice_no'   => $inv->invoice_no,
+            'invoice_date' => $inv->invoice_date,
+            'currency'     => $inv->currency ?? 'BDT',
+            'total_amount' => (float) $inv->total_amount,
+            'paid_amount'  => (float) $inv->payments_sum_amount,
+            'balance'      => (float) $inv->total_amount - (float) $inv->payments_sum_amount,
+            'status'       => $inv->status,
+        ]);
+
+        $totals = [
+            'total' => $rows->sum('total_amount'),
+            'paid'  => $rows->sum('paid_amount'),
+            'due'   => $rows->sum('balance'),
+        ];
+
+        $pdf = Pdf::loadView('pdf.client-invoices', [
+            'client'      => $client,
+            'rows'        => $rows,
+            'totals'      => $totals,
+            'generatedAt' => now()->format('d M Y, h:i A'),
+        ])->setPaper('a4', 'portrait');
+
+        $filename = 'client-invoices-' . Str::slug($client->name) . '-' . now()->format('Ymd-His') . '.pdf';
+
+        return $pdf->download($filename);
+    }
+
+    /**
      * Show the form for creating a new resource.
      */
     public function create()

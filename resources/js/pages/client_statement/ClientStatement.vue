@@ -5,8 +5,7 @@ import { ref, onMounted, computed } from 'vue'
 import { type BreadcrumbItem } from '@/types';
 import { toast } from 'vue3-toastify'
 import { Head, Link, usePage, useForm} from '@inertiajs/vue3';
-import { MapPin, Phone, Mail, Contact } from 'lucide-vue-next'
-import {  Eye } from 'lucide-vue-next'
+import { ArrowLeft, MapPin, Phone, Mail, Contact, Eye, FileDown } from 'lucide-vue-next'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import ClientEditForm from '@/pages/client_statement/Partials/ClientEditModalForm.vue'
 import type { Paginator } from '@/types/pagination';
@@ -235,6 +234,10 @@ function paginatedUrl(url) {
     return newUrl.toString()
 }
 
+function downloadInvoicePdf() {
+    window.open(route('client-statement.invoices-pdf', props.client.id), '_blank')
+}
+
 
 </script>
 
@@ -242,6 +245,15 @@ function paginatedUrl(url) {
     <Head title="Invoices List" />
     <AppLayout :breadcrumbs="breadcrumbs">
         <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
+            <div>
+                <Link
+                    :href="clientOutstanding().url"
+                    class="inline-flex items-center gap-2 rounded-lg bg-red-700 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-red-800"
+                >
+                    <ArrowLeft class="h-4 w-4" />
+                    Back to Client Report
+                </Link>
+            </div>
             <div class="grid grid-cols-12 gap-6">
                 <!-- Client Details -->
                 <div class="col-span-12 lg:col-span-3">
@@ -512,13 +524,22 @@ function paginatedUrl(url) {
 
                         <div class="flex justify-between items-center mb-6">
                             <h2 class="text-2xl font-bold text-blue-900">Invoices</h2>
-                             <Link :href="route('invoice.create')">
+                            <div class="flex items-center gap-3">
                                 <button
-                                    class="bg-blue-900 text-white px-5 py-3 rounded-lg hover:bg-blue-700"
+                                    @click="downloadInvoicePdf"
+                                    class="flex items-center gap-2 border border-red-200 bg-red-50 text-red-700 px-5 py-3 rounded-lg hover:bg-red-100 font-medium"
                                 >
-                                    + New Invoice
+                                    <FileDown class="w-5 h-5" />
+                                    Download PDF
                                 </button>
-                            </Link>
+                                <Link :href="route('invoice.create')">
+                                    <button
+                                        class="bg-blue-900 text-white px-5 py-3 rounded-lg hover:bg-blue-700"
+                                    >
+                                        + New Invoice
+                                    </button>
+                                </Link>
+                            </div>
                         </div>
 
                         <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -743,6 +764,4 @@ function paginatedUrl(url) {
         </BaseModal>
     </AppLayout>
 </template>
-
-
 

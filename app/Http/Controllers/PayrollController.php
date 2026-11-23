@@ -10,6 +10,7 @@ use App\Models\PfPolicy;
 use App\Models\ProvidentFund;
 use App\Services\PayrollService;
 use App\Services\PayrollJournalService;
+use App\Services\JournalService;
 use Inertia\Inertia;
 use Inertia\Response;
 use Carbon\Carbon;
@@ -84,6 +85,7 @@ class PayrollController extends Controller
                     'pf_policy_id'          => $policy?->id,           // ← detected policy
                     'pf_employee'           => $policy?->employee_contribution ?? 0,
                     'pf_employer'           => $policy?->employer_contribution ?? 0,
+                    'income_tax'            => 0,   // ← default Income Tax 0 — backend থেকেই আসবে
                 ];
             });
 
@@ -163,31 +165,70 @@ class PayrollController extends Controller
         ]);
     }
 
+    /**
+     * Download the full payroll month as PDF.
+     */
+    public function downloadPayrollPdf(PayrollMonth $payroll)
+    {
+        $payroll->load([
+            'payrollDetails' => fn($q) => $q->with(['employee.department', 'employee.designation'])->orderBy('employee_id'),
+            'approvedBy',
+        ]);
+
+        $summary = [
+            'total_employees' => $payroll->payrollDetails->count(),
+            'total_gross'     => $payroll->payrollDetails->sum('gross_salary'),
+            'total_deduction' => $payroll->payrollDetails->sum('total_deduction'),
+            'total_net'       => $payroll->payrollDetails->sum('net_salary'),
+            'total_pf'        => $payroll->payrollDetails->sum(fn($d) => ($d->provident_fund_employee ?? 0) + ($d->provident_fund_employer ?? 0)),
+            'total_income_tax'=> $payroll->payrollDetails->sum('income_tax'),
+            'paid_count'      => $payroll->payrollDetails->where('payment_status', 'paid')->count(),
+            'unpaid_count'    => $payroll->payrollDetails->where('payment_status', 'unpaid')->count(),
+        ];
+
+        $pdf = Pdf::loadView('pdf.payroll-month', [
+            'payroll'     => $payroll,
+            'summary'     => $summary,
+            'monthLabel'  => $payroll->month_label,
+            'generatedAt' => now()->format('d M Y, h:i A'),
+            'statusClass' => match($payroll->status) { 'draft' => 'badge-draft', 'approved' => 'badge-approved', 'disbursed' => 'badge-disbursed', default => 'badge-draft' },
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'payroll-' . $payroll->month_label . '-' . now()->format('Ymd-His') . '.pdf';
+        return $pdf->download($filename);
+    }
+
 
     /**
      * Show the form for editing the specified resource.
      */
-    public function approve(PayrollMonth $payroll)
+    public function approve(Request $request, PayrollMonth $payroll)
     {
         if ($payroll->status !== 'draft') {
             return back()->with('error', 'Only draft payroll can be approved.');
         }
 
+        $request->validate([
+            'approve_date' => 'required|date',
+        ]);
+
+        $approveDate = Carbon::parse($request->approve_date)->toDateString();
+
         $payroll->update([
             'status'      => 'approved',
             'approved_by' => auth()->id(),
-            'approved_at' => now(),
+            'approved_at' => $approveDate,
         ]);
 
-        DB::transaction(function () use ($payroll) {
+        DB::transaction(function () use ($payroll, $approveDate) {
             $payroll->update([
                 'status'      => 'approved',
                 'approved_by' => auth()->id(),
-                'approved_at' => now(),
+                'approved_at' => $approveDate,
             ]);
 
             // Approval Journal Entry
-            $this->payrollJournalService->createApprovalEntry($payroll);
+            $this->payrollJournalService->createApprovalEntry($payroll, $approveDate);
         });
 
         return back()->with('success', 'Payroll approved successfully.');

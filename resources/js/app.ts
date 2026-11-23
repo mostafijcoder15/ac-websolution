@@ -1,6 +1,6 @@
 import '../css/app.css';
 
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
 import type { DefineComponent } from 'vue';
 import { createApp, h } from 'vue';
@@ -10,6 +10,35 @@ import 'vue3-toastify/dist/index.css';
 import { toast } from 'vue3-toastify';
 import 'flatpickr/dist/flatpickr.css'
 import "@zanmato/vue3-treeselect/dist/vue3-treeselect.min.css";
+import { login } from '@/routes';
+
+// Auth/public pages – skip auto-logout redirect here to avoid a loop
+// (in this app the login page lives at "/")
+const publicPages = ['/', '/register', '/forgot-password', '/reset-password'];
+
+const isPublicPage = () =>
+    publicPages.some((p) =>
+        p === '/' ? window.location.pathname === '/' : window.location.pathname.startsWith(p),
+    );
+
+// ── Session expired / auto-logout handling ──────────────────────────────
+// 419 = CSRF token mismatch (session expired), 401 = unauthenticated
+router.on('invalid', (event) => {
+    const status = event.detail?.response?.status;
+
+    if (status === 419 || status === 401) {
+        event.preventDefault();
+
+        if (isPublicPage()) {
+            return; // Already on an auth page – no redirect needed
+        }
+
+        toast.warning('Your session has expired. Please log in again.', { position: 'top-right' });
+
+        // Hard redirect to login – clears the expired history stack (auto logout)
+        window.location.replace(login.url() as string);
+    }
+});
 
 
 createInertiaApp({

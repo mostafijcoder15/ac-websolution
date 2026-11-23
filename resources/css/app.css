@@ -243,6 +243,17 @@
     .vue3-treeselect--append-to-body .vue3-treeselect__input {
         color: #111827 !important;
     }
+
+    /* ── Hide number input spinner arrows (up/down) ─────── */
+    input[type='number']::-webkit-outer-spin-button,
+    input[type='number']::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    input[type='number'] {
+        -moz-appearance: textfield;
+        appearance: textfield;
+    }
 }
 
 

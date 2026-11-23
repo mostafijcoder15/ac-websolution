@@ -9,13 +9,28 @@ import { Label } from '@/components/ui/label';
 import AuthBase from '@/layouts/AuthLayout.vue';
 // import { register } from '@/routes';
 // import { request } from '@/routes/password';
-import { Form, Head } from '@inertiajs/vue3';
+import { Form, Head, usePage } from '@inertiajs/vue3';
 import { LoaderCircle } from 'lucide-vue-next';
+import { watch } from 'vue';
+import { toast } from 'vue3-toastify';
 
 defineProps<{
     status?: string;
     canResetPassword: boolean;
 }>();
+
+const page = usePage();
+
+// Show flash error (e.g. "session expired") sent by backend after session timeout
+watch(
+    () => page.props.flash?.error,
+    (message) => {
+        if (message) {
+            toast.error(message, { position: 'top-right' });
+        }
+    },
+    { immediate: true },
+);
 </script>
 
 <template>

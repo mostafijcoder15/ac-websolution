@@ -42,6 +42,20 @@ const dueAmount = computed(() => {
 const paymentStatus = computed(() => {
   const due = Number(dueAmount.value)
 
+  if (props.invoice?.status === 'draft') {
+    return {
+      text: 'Awaiting for Approve',
+      class: 'bg-indigo-100 text-indigo-800 ring-1 ring-indigo-200'
+    }
+  }
+
+  if (props.invoice?.status === 'approved' && Number(props.invoice?.payments?.length || 0) === 0 && due > 0) {
+    return {
+      text: 'Approved — Unpaid',
+      class: 'bg-indigo-100 text-indigo-800 ring-1 ring-indigo-200'
+    }
+  }
+
   if (due <= 0) {
     return {
       text: 'Fully Paid',
@@ -95,7 +109,7 @@ const formatVat = (val) => {
 
 const showBankColumn = computed(() => {
   return props.invoice?.payments.some(pay =>
-    ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque', 'Mobile Banking']
+    ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque', 'Mobile Banking', 'Remittance']
       .includes(pay.payment_method)
   )
 })
@@ -108,6 +122,17 @@ const showBankColumn = computed(() => {
     <AppLayout :breadcrumbs="breadcrumbs">
 
         <div class="flex h-full flex-1 flex-col gap-6 overflow-x-auto rounded-xl bg-gray-50/60 p-6">
+
+            <!-- Back to list -->
+            <div class="flex w-full items-center">
+                <div class="ml-auto flex gap-2">
+                    <Link href="/invoice">
+                        <button class="h-10 rounded-lg bg-red-600 px-5 py-2 font-semibold text-white shadow hover:bg-blue-900">
+                            Back
+                        </button>
+                    </Link>
+                </div>
+            </div>
 
             <!-- Header -->
             <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
@@ -281,12 +306,13 @@ const showBankColumn = computed(() => {
                     📦 Item / Service Details
                 </h2>
                 <div class="ml-auto flex gap-2">
-                    <Link :href="`/payment/create/${invoice.id}`" class="text-end">
+                    <Link v-if="invoice.status !== 'draft'" :href="`/payment/create/${invoice.id}`" class="text-end">
                     <button
                         class="px-5 py-2 bg-red-600 text-white font-semibold rounded-lg shadow hover:bg-blue-900 transition-colors">
-                        Add Payment
+                        Add Receive Payment
                     </button>
                 </Link>
+                <span v-else class="text-sm font-medium text-gray-500">Awaiting approval — payment disabled</span>
                 </div>
             </div>
 
@@ -363,7 +389,7 @@ const showBankColumn = computed(() => {
 
             <div class="mt-2 mb-1">
                 <h2 class="text-lg font-bold text-gray-800 tracking-wide">
-                    📦 Payment History
+                    📦 Receipt Payment History
                 </h2>
             </div>
             <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -374,7 +400,7 @@ const showBankColumn = computed(() => {
                             <th class="px-4 py-2 border text-left">Amount</th>
                             <th class="px-4 py-2 border text-center">Method</th>
                             <th v-if="showBankColumn"  class="px-4 py-2 border">
-                                Payment Details
+                                Receipt Details
                             </th>
                             <th class="px-4 py-2 border text-left">Remarks</th>
                             <th class="px-4 py-2 border text-center">Action</th>
@@ -384,7 +410,7 @@ const showBankColumn = computed(() => {
                     <tbody>
                         <tr v-if="!invoice.payments || invoice.payments.length === 0">
                             <td :colspan="showBankColumn ? 6 : 5" class="text-center py-4 text-red-600 font-medium">
-                                ⚠️ No Payment Yet
+                                ⚠️ No Receipt Payment Yet
                             </td>
                         </tr>
                         <tr v-for="pay in invoice.payments" :key="pay.id" class="hover:bg-gray-50">
@@ -404,6 +430,7 @@ const showBankColumn = computed(() => {
                                     'border-cyan-200 bg-cyan-50 text-cyan-700': pay.payment_method === 'Bank Transfer',
                                     'bg-blue-50 text-blue-700 border-blue-200': pay.payment_method === 'Card',
                                     'bg-pink-50 text-pink-700 border-pink-200': pay.payment_method === 'Mobile Banking',
+                                    'bg-amber-50 text-amber-700 border-amber-200': pay.payment_method === 'Remittance',
                                     'bg-gray-50 text-gray-700 border-gray-300': pay.payment_method === 'Other'
                                 }">
                                     {{ pay.payment_method }}
@@ -416,7 +443,8 @@ const showBankColumn = computed(() => {
                             >
 
                                 <!-- Bank -->
-                                <template v-if="['Card','Bank Deposit','Bank Transfer','Cheque'].includes(pay.payment_method)">
+                                <!-- [CHANGE-backward-compatible] Remittance shows bank block only when bank_id present (old rows unchanged); new Remittance-Mobile shows mobile block below -->
+                                <template v-if="['Card','Bank Deposit','Bank Transfer','Cheque'].includes(pay.payment_method) || (pay.payment_method === 'Remittance' && pay.bank_id)">
                                     <div class="space-y-1">
 
                                         <div>
@@ -444,7 +472,8 @@ const showBankColumn = computed(() => {
                                 </template>
 
                                 <!-- Mobile -->
-                                <template v-if="pay.payment_method === 'Mobile Banking'">
+                                <!-- [CHANGE-backward-compatible] also show mobile info for Remittance-Mobile (inferred via mobile_bank_id) -->
+                                <template v-if="pay.payment_method === 'Mobile Banking' || (pay.payment_method === 'Remittance' && pay.mobile_bank_id)">
 
                                     <div class="space-y-1">
 

@@ -74,13 +74,13 @@ const form = useForm({
 
     item_type: 'Service',
 
-    items: [{ category_id: '', service_id: '', quantity: 1, unit_price: 0.0 }],
+    items: [{ category_id: '', service_id: '', quantity: 1, unit_price: '' }],
 
     jaccounts: [
         {
             account_id: null,
-            debit: 0,
-            credit: 0,
+            debit: '',
+            credit: '',
             remarks: '',
         },
     ],
@@ -91,7 +91,7 @@ const hasError = (field: string) => {
 };
 
 const addRow = () => {
-    form.items.push({ category_id: '', service_id: '', quantity: 1, unit_price: 0.0 });
+    form.items.push({ category_id: '', service_id: '', quantity: 1, unit_price: '' });
 };
 
 const removeRow = (index: number) => {
@@ -184,6 +184,14 @@ const isBalanced = computed(() => {
 
 const submit = () => {
     form.total_amount = grandTotal.value;
+
+    // Normalize empty debit/credit ('' from untouched inputs) to 0 —
+    // Laravel's sum() crashes with TypeError on non-numeric strings.
+    form.jaccounts = form.jaccounts.map((r) => ({
+        ...r,
+        debit: Number(r.debit) || 0,
+        credit: Number(r.credit) || 0,
+    }));
 
     form.post('/purchase/store', {
         onSuccess: () => {
@@ -641,6 +649,7 @@ const treeOptions = computed(() => {
                                             type="number"
                                             min="0"
                                             step="0.01"
+                                            placeholder="0.00"
                                             v-model.number="row.unit_price"
                                             class="bg-white text-right text-black"
                                             style="background: white"
@@ -729,6 +738,7 @@ const treeOptions = computed(() => {
                                             type="number"
                                             step="0.01"
                                             min="0"
+                                            placeholder="0.00"
                                             v-model.number="row.debit"
                                             class="bg-white text-right text-black"
                                             style="background: white"
@@ -741,6 +751,7 @@ const treeOptions = computed(() => {
                                             step="0.01"
                                             v-model.number="row.credit"
                                             min="0"
+                                            placeholder="0.00"
                                             class="bg-white text-right text-black"
                                             style="background: white"
                                         />

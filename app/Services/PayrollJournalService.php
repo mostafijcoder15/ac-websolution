@@ -21,7 +21,7 @@ class PayrollJournalService
 
 
     // After Payment — সব Payable = 0 ✅
-    public function createApprovalEntry(PayrollMonth $payroll): JournalEntry
+    public function createApprovalEntry(PayrollMonth $payroll, ?string $approveDate = null): JournalEntry
     {
         $details = $payroll->payrollDetails;
 
@@ -84,7 +84,8 @@ class PayrollJournalService
             transactionType: 'approved',
             description: "Payroll Approval - {$payroll->month_label}",
             lines: $lines,
-            voucherNo: 'JV-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT)
+            voucherNo: 'JV-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT),
+            transactionDate: $approveDate ?? $payroll->approved_at?->toDateString() ?? now()->toDateString()
         );
 
         // payroll_months এ journal_entry_id save করুন
@@ -141,7 +142,9 @@ class PayrollJournalService
             transactionType: 'payment',
             description: "Salary Payment - {$detail->employee->name} - {$detail->payrollMonth->month_label}",
             lines: $lines,
-            voucherNo: 'PAY-' . $detail->year . str_pad($detail->month, 2, '0', STR_PAD_LEFT) . '-SAL-' . now()->format('His')
+            voucherNo: $this->salaryVoucherNo($detail->payrollMonth->year, $detail->payrollMonth->month),
+            transactionDate: $detail->payment_date?->toDateString()
+                ?? now()->toDateString()
         );
 
         // Create SECOND Journal Entry: PF Payment (if any)
@@ -188,6 +191,19 @@ class PayrollJournalService
      *     Cr. Bank IBBL               → Total Net + Tax
      */
 
+
+    private function salaryVoucherNo($year, $month): string
+    {
+        if ($year === null || $month === null) {
+            throw new \Exception('Payroll year/month missing for voucher number generation.');
+        }
+
+        $prefix = 'PAY-SL-' . substr((string) $year, -2) . str_pad((string) $month, 2, '0', STR_PAD_LEFT);
+
+        $count = JournalEntry::where('voucher_no', 'like', $prefix . '-%')->count();
+
+        return $prefix . '-' . ($count + 1);
+    }
 
     public function createBulkPaymentEntry(
         PayrollMonth $payroll,
@@ -239,7 +255,10 @@ class PayrollJournalService
             transactionType: 'payment',
             description: "Bulk Salary Payment - {$payroll->month_label}",
             lines: $lines,
-            voucherNo: 'PAY-' . $payroll->year . str_pad($payroll->month, 2, '0', STR_PAD_LEFT) . '-SAL-' . now()->format('His')
+            voucherNo: $this->salaryVoucherNo($payroll->year, $payroll->month),
+            transactionDate: $payroll->payment_date
+                ?? $details->first()->payment_date
+                ?? now()->toDateString()
         );
 
         // ==================== ENTRY B: PF PAYMENT ====================

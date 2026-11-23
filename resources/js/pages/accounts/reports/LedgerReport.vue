@@ -4,6 +4,7 @@ import { ledger_report } from '@/routes';
 // import axios from 'axios';
 import { type BreadcrumbItem } from '@/types';
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { FileDown } from 'lucide-vue-next';
 import Treeselect from '@zanmato/vue3-treeselect';
 import dayjs from 'dayjs';
 import flatpickr from 'flatpickr';
@@ -113,6 +114,20 @@ function reset() {
     router.get('/reports/ledger'); // no params sent
 }
 
+// PDF params computed for the download link
+const pdfParams = computed(() => {
+    const p = new URLSearchParams();
+    if (form.account_id)  p.set('account_id', String(form.account_id));
+    if (form.from_date)   p.set('from_date',  form.from_date);
+    if (form.to_date)     p.set('to_date',    form.to_date);
+    return p.toString();
+});
+
+// ✅ Show PDF button only when at least one filter is applied
+const hasFilter = computed(() => {
+    return !!form.account_id || !!form.from_date || !!form.to_date;
+});
+
 // function formatBalance(amount) {
 //     const num = Number(amount) || 0
 
@@ -123,6 +138,25 @@ function reset() {
 
 //     return num >= 0 ? `${formatted} Dr` : `${Math.abs(num).toLocaleString(undefined, { minimumFractionDigits: 2 })} Cr`
 // }
+
+const formatAccountBalance = (balance, accountType = null) => {
+    const num = Number(balance) || 0;
+    const abs = Math.abs(num);
+
+    const formatted = new Intl.NumberFormat('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    }).format(abs);
+
+    if (num === 0) return '-';
+
+    const sign = num < 0 ? '-' : '';
+    const suffix = accountType === 'Asset' || accountType === 'Expense'
+        ? (num >= 0 ? ' (Dr)' : ' (Cr)')
+        : (num >= 0 ? ' (Cr)' : ' (Dr)');
+
+    return sign + formatted + suffix;
+};
 
 const formatCurrency = (amount, accountType = null, showDrCr = true) => {
     if (amount === null || amount === undefined) return '0.00';
@@ -264,22 +298,33 @@ const transactionTypeLabel = (type) => {
 };
 
 // Group ledger rows by month (e.g. "March 2026", "June 2026")
+// Backend already returns ledger sorted ASC by (transaction_date, id) and running
+// balance is computed in that order — so groups MUST stay ASC, otherwise the
+// running balance column looks shuffled (Feb balance shown before Jan).
 const groupedLedger = computed(() => {
-    const groups: Record<string, { key: string; label: string; rows: LedgerTransaction[] }> = {};
+    const groups: Record<string, { key: string; label: string; rows: (LedgerTransaction & { sl: number })[] }> = {};
 
-    props.ledger.forEach((transaction) => {
+    // props.ledger is already ASC from backend; iterate in order so SL is continuous
+    let sl = 0;
+    const sorted = [...props.ledger].sort((a, b) => {
+        const d = dayjs(a.date).valueOf() - dayjs(b.date).valueOf();
+        if (d !== 0) return d;
+        return String(a.voucher_no).localeCompare(String(b.voucher_no));
+    });
+
+    sorted.forEach((transaction) => {
         const key = dayjs(transaction.date).format('YYYY-MM'); // sort key
         const label = dayjs(transaction.date).format('MMMM YYYY'); // "March 2026"
 
         if (!groups[key]) {
             groups[key] = { key, label, rows: [] };
         }
-        groups[key].rows.push(transaction);
+        sl += 1;
+        groups[key].rows.push({ ...transaction, sl });
     });
 
-    // Chronological order — pass { desc: true } style if you want newest month first
-    // return Object.values(groups).sort((a, b) => a.key.localeCompare(b.key))
-    return Object.values(groups).sort((a, b) => b.key.localeCompare(a.key));
+    // Chronological (ASC) — matches running-balance calculation order
+    return Object.values(groups).sort((a, b) => a.key.localeCompare(b.key));
 });
 </script>
 
@@ -377,16 +422,30 @@ const groupedLedger = computed(() => {
             </div>
             <!-- Ledger Table -->
             <div class="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
+                <!-- PDF Download (shows only when filters are applied) -->
+                <div v-if="hasFilter && ledger.length > 0" class="flex items-center justify-between border-b bg-gray-50 px-4 py-2">
+                    <span class="text-xs text-gray-500">
+                        Account: <strong>{{ account.account_name }}</strong>
+                        <span v-if="form.from_date"> · From: {{ form.from_date }}</span>
+                        <span v-if="form.to_date"> · To: {{ form.to_date }}</span>
+                    </span>
+                    <a :href="`/reports/ledger/pdf?${pdfParams}`" target="_blank"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
+                    >
+                        <FileDown class="h-4 w-4" /> Download PDF
+                    </a>
+                </div>
                 <table class="min-w-full table-fixed border-collapse text-left text-sm">
                     <thead class="text-bold sticky top-0 bg-blue-900 text-gray-100">
                         <tr>
+                            <th class="w-12 border px-4 py-2">SL</th>
                             <th class="w-20 border px-4 py-2">Dates</th>
-                            <th class="w-15 border px-4 py-2">Voucher No</th>
-                            <th class="w-5 border px-4 py-2">Account Type</th>
-                            <th class="w-29 border px-4 py-2">Description</th>
-                            <th class="w-8 border px-4 py-2 text-end">Debit</th>
-                            <th class="w-8 border px-4 py-2 text-end">Credit</th>
-                            <th class="w-15 border px-4 py-2 text-end">Balance</th>
+                            <th class="w-20 border px-4 py-2">Voucher No</th>
+                            <th class="w-20 border px-4 py-2">Account Type</th>
+                            <th class="w-48 border px-4 py-2">Description</th>
+                            <th class="w-24 border px-4 py-2 text-right">Debit</th>
+                            <th class="w-24 border px-4 py-2 text-right">Credit</th>
+                            <th class="w-24 border px-4 py-2 text-right">Balance</th>
                         </tr>
                     </thead>
 
@@ -420,12 +479,14 @@ const groupedLedger = computed(() => {
                             <tr class="bg-indigo-50">
                                 <td colspan="7" class="border px-4 py-2 font-bold text-indigo-900">
                                     {{ group.label }}
+                                    <span class="text-xs font-normal text-blue-500 ml-1"> ({{ group.rows.length }} entries)</span>
                                 </td>
                             </tr>
 
-                            <tr v-for="transaction in group.rows" :key="transaction.voucher_no + transaction.date">
+                            <tr v-for="transaction in group.rows" :key="transaction.voucher_no + transaction.date + transaction.sl">
+                                <td class="border px-4 py-3 text-center text-gray-600">{{ transaction.sl }}</td>
                                 <td class="border px-4 py-3 text-gray-900">{{ dayjs(transaction.date).format('DD MMM YYYY') }}</td>
-                                <td class="border px-4 py-3 text-gray-900">{{ transaction.voucher_no }}</td>
+                                <td class="border px-4 py-3 text-gray-900 font-medium">{{ transaction.voucher_no }}</td>
                                 <td class="border px-4 py-3 text-gray-900">
                                     <span :class="getTypeClass(transaction.type)" class="rounded px-2 py-1 text-xs font-medium">
                                         {{ transactionTypeLabel(transaction.type) }}
@@ -434,8 +495,9 @@ const groupedLedger = computed(() => {
                                 <td class="border px-4 py-3 text-gray-900">{{ transaction.description || '-' }}</td>
                                 <td class="border px-4 py-3 text-end text-gray-900">{{ transaction.debit > 0 ? transaction.debit : '-' }}</td>
                                 <td class="border px-4 py-3 text-end text-gray-900">{{ transaction.credit > 0 ? transaction.credit : '-' }}</td>
-                                <td class="border px-4 py-3 text-end text-gray-900" :class="getBalanceClass(transaction.balance)">
-                                    {{ formatAccountType(transaction.balance, account.account_type) }}
+                                <td class="border px-4 py-3 text-end font-medium"
+                                    :class="transaction.balance < 0 ? 'text-red-600' : 'text-gray-900'">
+                                    {{ formatAccountBalance(transaction.balance, account.account_type) }}
                                 </td>
                             </tr>
                         </template>
@@ -449,12 +511,12 @@ const groupedLedger = computed(() => {
                         </tr>
                         <!-- No Data -->
                         <tr v-if="ledger.length === 0">
-                            <td colspan="7" class="border px-4 py-3 text-center font-bold text-red-900"><strong>No data found</strong></td>
+                            <td colspan="8" class="border px-4 py-3 text-center font-bold text-red-900"><strong>No data found</strong></td>
                         </tr>
                     </tbody>
                     <tfoot class="border" v-if="ledger.length > 0">
                         <tr>
-                            <td colspan="4" class="px-6 py-3 text-right font-bold text-gray-900">Totals:</td>
+                            <td colspan="5" class="px-6 py-3 text-right font-bold text-gray-900">Totals:</td>
                             <td class="px-6 py-3 text-right font-bold text-red-600">{{ formatCurrency(summary.total_debit, null, false) }} (Dr)</td>
                             <td class="px-6 py-3 text-right font-bold text-green-600">
                                 {{ formatCurrency(summary.total_credit, null, false) }} (Cr)

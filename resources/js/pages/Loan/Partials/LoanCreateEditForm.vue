@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3'
-import { watch, onMounted, ref } from 'vue'
+import { watch, onMounted, ref, nextTick } from 'vue'
 import flatpickr from 'flatpickr'
 
 const emit = defineEmits(['success', 'close'])
@@ -46,21 +46,26 @@ const form = useForm({
     status: 1,
 })
 
+// While hydrating the form from an existing loan, the category/sub-type
+// watchers below must not clear the values they are about to set.
+const isHydrating = ref(false)
+
 watch(
     () => props.loan,
     (loan) => {
         if (loan) {
+            isHydrating.value = true
             form.loan_category = loan.loan_category ?? 'institutional'
-            form.loan_sub_type = loan.loan_sub_type
-            form.bank_id       = loan.bank_id
-            form.nbfi_id       = loan.nbfi_id
-            form.bank_id       = loan.bank_id
-            form.investor_id   = loan.investor_id
+            form.loan_sub_type = loan.loan_sub_type ?? ''
+            form.bank_id       = loan.bank_id ?? ''
+            form.nbfi_id       = loan.nbfi_id ?? ''
+            form.investor_id   = loan.investor_id ?? ''
             form.loan_amount   = loan.loan_amount
             form.interest_rate = loan.interest_rate
             form.start_date    = loan.start_date
             form.end_date      = loan.end_date
             form.status        = loan.status
+            nextTick(() => { isHydrating.value = false })
         } else {
             form.reset()
         }
@@ -70,6 +75,7 @@ watch(
 
 /* Watch Category */
 watch(() => form.loan_category, () => {
+  if (isHydrating.value) return
   form.loan_sub_type = '';
   form.bank_id = '';
   form.nbfi_id = '';
@@ -79,6 +85,7 @@ watch(() => form.loan_category, () => {
 
 /* Watch Sub Type */
 watch(() => form.loan_sub_type, () => {
+  if (isHydrating.value) return
   form.bank_id = '';
   form.nbfi_id = '';
   //form.investor_id = '';

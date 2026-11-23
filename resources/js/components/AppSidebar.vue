@@ -23,6 +23,7 @@ import {
     LucideShoppingBag,
     TrendingUp,
     BookOpen,
+    ArrowLeftRight,
     BarChart,
     Landmark,
     Store,
@@ -33,6 +34,7 @@ import {
     Award,
     BriefcaseBusiness,
     FileText,
+    Globe,
 
 } from 'lucide-vue-next';
 import AppLogo from './AppLogo.vue';
@@ -96,13 +98,37 @@ const mainNavItems: NavItem[] = [
         icon: LucideShoppingBag,
     },
     {
-        title: 'Sales Invoice',
+        title: 'Invoice',
         href: route('invoice'),
         icon: TrendingUp,
     },
+    {
+        title: 'Invoice Items Report',
+        href: '/invoice-wise-service-report',
+        icon: FileBarChart,
+        matchPaths: ['/invoice-wise-service-report'],
+    },
+    {
+        title: 'Items Report',
+        href: '/service-report',
+        icon: BarChart3,
+        matchPaths: ['/service-report'],
+    },
+    {
+        title: 'Remittance Report',
+        href: '/remittance-report',
+        icon: ArrowLeftRight,
+        matchPaths: ['/remittance-report'],
+    },
+    {
+        title: 'Domain & Hosting',
+        href: '/domain-hosting',
+        icon: Globe,
+        matchPaths: ['/domain-hosting'],
+    },
 
     {
-        title: 'Payment Report',
+        title: 'Receipt Report',
         href: route('index'),
         icon: BarChart3,
     },
@@ -115,6 +141,12 @@ const mainNavItems: NavItem[] = [
         title: 'Journal Entries',
         href: route('journal_entries'),
         icon: BookOpen,
+    },
+    {
+        title: 'Contra Voucher',
+        href: route('contra'),
+        icon: ArrowLeftRight,
+        matchPaths: ['/contra'],
     },
     {
         title: 'Account Reports',
@@ -331,6 +363,13 @@ const mainNavItems: NavItem[] = [
         title: 'Sales Invoice',
         href: invoice(),
         icon: TrendingUp,
+    },
+
+    {
+        title: 'Invoice Wise Service Item Report',
+        href: '/invoice-wise-service-report',
+        icon: BarChart3,
+        matchPaths: ['/invoice-wise-service-report'],
     },
 
     {

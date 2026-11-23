@@ -22,12 +22,7 @@
     </tr>
     <tr>
         <td style="padding:4px 0; color:#6b7280;">Department</td>
-        <td style="padding:4px 0;">{{ $employee->department_name ?? '—' }}</td>
-        <td style="padding:4px 0; color:#6b7280;">Filter</td>
-        <td style="padding:4px 0;">
-            {{ $filters['year'] ?? 'All Years' }}
-            @if(!empty($filters['month'])) / {{ $months[(int) $filters['month']] ?? $filters['month'] }} @endif
-        </td>
+        <td style="padding:4px 0;" colspan="3">{{ $employee->department_name ?? '—' }}</td>
     </tr>
 </table>
 

@@ -29,6 +29,11 @@ const monthLabel = computed(() =>
     `${months[props.payroll.month - 1]} ${props.payroll.year}`
 );
 
+const defaultApproveDate = computed(() => {
+    const month = String(props.payroll.month).padStart(2, '0');
+    return `${props.payroll.year}-${month}-01`;
+});
+
 const breadcrumbs = computed<BreadcrumbItem[]>(() => [
     {
         title: `Payroll - ${monthLabel.value}`,
@@ -63,16 +68,39 @@ function formatAmount(val) {
 
 
 function approve() {
+    let approveDateValue = defaultApproveDate.value
+
     Swal.fire({
         title: 'Are you sure you want to approve this payroll?',
         icon: 'warning',
+        html: `
+            <div style="text-align:left;">
+                <label for="approve-date" style="display:block;font-size:14px;font-weight:600;color:#374151;margin-bottom:6px;">Approve Date</label>
+                <input type="text" id="approve-date" placeholder="Select Approve Date" readonly
+                    style="width:100%;padding:8px 12px;border:1px solid #c7d2fe;border-radius:6px;font-size:14px;background:#fff;color:#111827;">
+            </div>
+        `,
         showCancelButton: true,
-        confirmButtonText: 'Yes',
+        confirmButtonText: 'Yes, Approve',
         cancelButtonText: 'No',
         reverseButtons: true,
+        focusConfirm: false,
+        didOpen: () => {
+            flatpickr('#approve-date', {
+                dateFormat: 'Y-m-d',
+                defaultDate: defaultApproveDate.value,
+                maxDate: 'today',
+                onChange(selectedDates, dateStr) {
+                    approveDateValue = dateStr
+                },
+            })
+        },
+        preConfirm: () => approveDateValue,
     }).then((result) => {
-        if (result.isConfirmed) {
-            router.post(route('payroll.approve', props.payroll.id), {}, {
+        if (result.isConfirmed && result.value) {
+            router.post(route('payroll.approve', props.payroll.id), {
+                approve_date: result.value,
+            }, {
                 preserveScroll: true,
                 onSuccess: () => {
                     Swal.fire(
@@ -185,6 +213,11 @@ watch(showBulkModal, async (open) => {
 
                 <!-- Right Side -->
                 <div class="flex items-center gap-3">
+                    <!-- <a :href="route('payroll.pdf', payroll.id)"
+                       target="_blank"
+                       class="inline-flex items-center gap-1.5 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-sm font-semibold rounded-lg shadow transition">
+                        ⬇ PDF
+                    </a> -->
                     <Link :href="route('payroll.index')">
                         <button
                             class="px-4 py-2 bg-red-600 text-white rounded-lg shadow hover:bg-blue-900 transition duration-200">

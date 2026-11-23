@@ -17,6 +17,7 @@ use App\Http\Controllers\BankController;
 use App\Http\Controllers\SalesController;
 use App\Http\Controllers\ChartOfAccountController;
 use App\Http\Controllers\JournalEntryController;
+use App\Http\Controllers\ContraVoucherController;
 use App\Http\Controllers\LedgerReportController;
 use App\Http\Controllers\TrialBalanceController;
 use App\Http\Controllers\ProfitLossController;
@@ -34,6 +35,10 @@ use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\PayrollController;
 use App\Http\Controllers\PfPolicyController;
 use App\Http\Controllers\PayrollReportController;
+use App\Http\Controllers\InvoiceServiceReportController;
+use App\Http\Controllers\ServiceReportController;
+use App\Http\Controllers\RemittanceReportController;
+use App\Http\Controllers\DomainHostingManagementController;
 
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -80,9 +85,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Purchase
     Route::prefix('purchase')->group(function() {
         Route::get('/', [PurchaseVoucherController::class, 'index'])->name('purchase');
+        Route::get('/list-pdf', [PurchaseVoucherController::class, 'downloadListPdf'])->name('purchase.list-pdf');
         Route::get('/create', [PurchaseVoucherController::class, 'create'])->name('purchase.create');
         Route::get('/edit/{id}', [PurchaseVoucherController::class, 'edit'])->name('purchase.edit');
         Route::get('/show/{id}', [PurchaseVoucherController::class, 'show'])->name('purchase.show');
+        Route::get('/details-pdf/{id}', [PurchaseVoucherController::class, 'downloadDetailsPdf'])->name('purchase.details-pdf');
         Route::post('/store', [PurchaseVoucherController::class, 'store'])->name('purchase.store');
         Route::match(['put', 'post'],'/update/{id}', [PurchaseVoucherController::class, 'update'])->name('purchase.update');
         Route::delete('/delete/{id}', [PurchaseVoucherController::class, 'destroy'])->name('purchase.delete');
@@ -104,16 +111,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // Sales Invoice
     Route::prefix('invoice')->group(function() {
-        Route::get('/', [InvoiceController::class, 'index'])->name('invoice');
-        Route::get('/create', [InvoiceController::class, 'create'])->name('invoice.create');
-        Route::post('/store', [InvoiceController::class, 'store'])->name('invoice.store');
-        Route::get('/edit/{id}', [InvoiceController::class, 'edit'])->name('invoice.edit');
-        Route::get('/show/{id}', [InvoiceController::class, 'show'])->name('invoice.show');
-        Route::match(['put', 'post'],'/update/{id}', [InvoiceController::class, 'update'])->name('invoice.update');
-        Route::delete('/delete/{id}', [InvoiceController::class, 'destroy'])->name('invoice.delete');
-        Route::get('/pdf/{id}', [InvoiceController::class, 'downloadPdf']);
+       Route::get('/', [InvoiceController::class, 'index'])->name('invoice');
+       Route::get('/list-pdf', [InvoiceController::class, 'downloadListPdf'])->name('invoice.list-pdf');
+       Route::get('/create', [InvoiceController::class, 'create'])->name('invoice.create');
+       Route::post('/store', [InvoiceController::class, 'store'])->name('invoice.store');
+       Route::get('/edit/{id}', [InvoiceController::class, 'edit'])->name('invoice.edit');
+       Route::get('/show/{id}', [InvoiceController::class, 'show'])->name('invoice.show');
+       Route::match(['put', 'post'],'/update/{id}', [InvoiceController::class, 'update'])->name('invoice.update');
+       Route::delete('/delete/{id}', [InvoiceController::class, 'destroy'])->name('invoice.delete');
+       Route::get('/approve/{id}', [InvoiceController::class, 'approvePage'])->name('invoice.approve-page');
+       Route::post('/approve/{id}', [InvoiceController::class, 'approveStore'])->name('invoice.approve');
+       Route::get('/pdf/{id}', [InvoiceController::class, 'downloadPdf']);
 
     });
+
+    // Invoice Wise Service Item Report (outside invoice prefix)
+    Route::get('/invoice-wise-service-report', [InvoiceServiceReportController::class, 'index'])->name('invoice-wise-service-report');
+    Route::get('/invoice-wise-service-report/pdf', [InvoiceServiceReportController::class, 'downloadPdf'])->name('invoice-wise-service-report.pdf');
 
     Route::prefix('payment')->group(function () {
         Route::get('/', [PaymentController::class, 'index'])->name('index');
@@ -133,7 +147,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::match(['put', 'post'],'/client-statement/update/{id}', [ClientStatementController::class, 'updateClient'])->name('client-statement.update');
     Route::put('/client-statement/{client}/update-note', [ClientStatementController::class, 'updateNote'])
     ->name('client-statement.update-note');
+    Route::get('/client-statement/{client}/invoices-pdf', [ClientStatementController::class, 'downloadInvoicesPdf'])
+    ->name('client-statement.invoices-pdf');
     //Route::get('/pdf/{id}', [ClientStatementController::class, 'downloadPdf']);
+
+    // Service Report (category / item sales summary — outside invoice)
+    Route::get('/service-report', [ServiceReportController::class, 'index'])->name('service-report');
+    Route::get('/service-report/pdf', [ServiceReportController::class, 'downloadPdf'])->name('service-report.pdf');
+
+    // Remittance Report (Remittance receipts: Bank vs Mobile Wallet channel)
+    Route::get('/remittance-report', [RemittanceReportController::class, 'index'])->name('remittance-report');
+    Route::get('/remittance-report/pdf', [RemittanceReportController::class, 'downloadPdf'])->name('remittance-report.pdf');
+
+    // Domain & Hosting Management
+    Route::prefix('domain-hosting')->name('domain-hosting.')->group(function () {
+        Route::get('/', [DomainHostingManagementController::class, 'index'])->name('index');
+        Route::get('/pdf', [DomainHostingManagementController::class, 'downloadPdf'])->name('pdf');
+        Route::get('/create', [DomainHostingManagementController::class, 'create'])->name('create');
+        Route::post('/', [DomainHostingManagementController::class, 'store'])->name('store');
+        Route::post('/{domainHostingManagement}/email', [DomainHostingManagementController::class, 'sendEmail'])->name('email');
+        Route::get('/{domainHostingManagement}/email-logs', [DomainHostingManagementController::class, 'emailLogs'])->name('email-logs');
+        Route::get('/{domainHostingManagement}/edit', [DomainHostingManagementController::class, 'edit'])->name('edit');
+        Route::put('/{domainHostingManagement}', [DomainHostingManagementController::class, 'update'])->name('update');
+        Route::delete('/{domainHostingManagement}', [DomainHostingManagementController::class, 'destroy'])->name('destroy');
+    });
 
 
 
@@ -245,6 +282,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Journal Entries
     // View all journal entries
     Route::get('/journal-entries', [JournalEntryController::class, 'index'])->name('journal_entries');
+
+    Route::get('/journal-entries/pdf', [JournalEntryController::class, 'downloadPdf'])->name('journal_entries.pdf');
+    Route::get('/journal-entries/details-pdf/{id}', [JournalEntryController::class, 'downloadDetailsPdf'])->name('journal_entries.details-pdf');
     // Show create form
     Route::get('journal-entries/create', [JournalEntryController::class, 'create'])->name('journal_entries.create');
     // Store entry (POST)
@@ -259,10 +299,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('journal-entries/delete/{id}', [JournalEntryController::class, 'destroy'])->name('journal_entries.destroy');
 
 
+    // Contra Vouchers
+    Route::get('/contra', [ContraVoucherController::class, 'index'])->name('contra');
+    Route::get('/contra/pdf', [ContraVoucherController::class, 'downloadPdf'])->name('contra.pdf');
+    Route::get('/contra/details-pdf/{id}', [ContraVoucherController::class, 'downloadDetailsPdf'])->name('contra.details-pdf');
+    Route::get('/contra/create', [ContraVoucherController::class, 'create'])->name('contra.create');
+    Route::post('/contra/store', [ContraVoucherController::class, 'store'])->name('contra.store');
+    Route::get('/contra/show/{id}', [ContraVoucherController::class, 'show'])->name('contra.show');
+    Route::get('/contra/edit/{id}', [ContraVoucherController::class, 'edit'])->name('contra.edit');
+    Route::match(['put', 'post'], '/contra/update/{id}', [ContraVoucherController::class, 'update'])->name('contra.update');
+    Route::delete('/contra/delete/{id}', [ContraVoucherController::class, 'destroy'])->name('contra.delete');
+
+
     // Account Reports
     Route::get('/reports/ledger', [LedgerReportController::class, 'index'])->name('ledger_report');
+    Route::get('/reports/ledger/pdf', [LedgerReportController::class, 'downloadPdf'])->name('ledger_report.pdf');
     Route::get('/reports/trial-balance', [TrialBalanceController::class, 'index'])->name('trail_balance');
+    Route::get('/reports/trial-balance/pdf', [TrialBalanceController::class, 'downloadPdf'])->name('trail_balance.pdf');
     Route::get('/reports/profit-loss', [ProfitLossController::class, 'index'])->name('profit_loss');
+    Route::get('/reports/profit-loss/pdf', [ProfitLossController::class, 'downloadPdf'])->name('profit_loss.pdf');
     Route::get('/reports/balance-sheet', [BalanceSheetController::class, 'index'])->name('balance_sheet');
 
 
@@ -332,6 +387,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Dynamic routes
         Route::get('/',[PayrollController::class, 'index'])->name('index');
         Route::get('/{payroll}',[PayrollController::class, 'show'])->name('show');
+        Route::get('/{payroll}/pdf',[PayrollController::class, 'downloadPayrollPdf'])->name('pdf');
         Route::post('/{payroll}/approve',[PayrollController::class, 'approve'])->name('approve');
         Route::post('/{payroll}/bulk-pay',[PayrollController::class, 'bulkPay'])->name('bulk-pay');
 

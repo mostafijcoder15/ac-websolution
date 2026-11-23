@@ -122,6 +122,13 @@ class PaymentController extends Controller
 
         $invoice = Invoice::with(['payments', 'client'])->findOrFail($id);
 
+        // Payment is only allowed on approved invoices (approve flow: draft → approved).
+        if (in_array($invoice->status, ['draft', 'sent'])) {
+            return redirect()
+                ->route('invoice')
+                ->withErrors(['error' => 'Payment is not allowed. Invoice is not approved yet.']);
+        }
+
         // Calculate paid amount and due amount
         $paidAmount = $invoice->payments->sum('amount');
         $dueAmount  = $invoice->total_amount - $paidAmount;
@@ -199,7 +206,7 @@ class PaymentController extends Controller
 
     private function generateJournalNo()
     {
-        return JournalNoGenerator::generate('JV');
+        return JournalNoGenerator::generate('RC');
     }
 
     /**
@@ -215,11 +222,24 @@ class PaymentController extends Controller
             'payment_method' => 'required|string',
             'notes'       => 'nullable|string',
 
-            'bank_id'      => 'nullable|required_if:payment_method,Card,Bank Deposit,Cheque',
+            // [ADD] virtual channel for Remittance (frontend-only, not a DB column).
+            // payment_method stays 'Remittance'; money still lands in bank_* OR mobile_*
+            // columns, so every existing row/report keeps working.
+            'remittance_type' => 'nullable|string|in:Bank,Mobile Wallet',
+
+            // [CHANGE-backward-compatible] bank required for classic bank methods (unchanged)
+            // + Remittance+Bank channel. The 3rd clause preserves OLD behaviour:
+            // old Remittance submits (no remittance_type, no mobile data) still require bank.
+            'bank_id'      => ['nullable', Rule::requiredIf(fn () => in_array($request->payment_method, ['Card', 'Bank Deposit', 'Cheque', 'Bank Transfer'])
+                || ($request->payment_method === 'Remittance' && $request->remittance_type === 'Bank')
+                || ($request->payment_method === 'Remittance' && empty($request->remittance_type) && empty($request->mobile_bank_id)))],
             'branch_id'    => 'nullable|required_with:bank_id',
             'account_no'   => 'nullable|required_with:branch_id',
 
-            'mobile_bank_id' => 'nullable|required_if:payment_method,Mobile Banking',
+            // [CHANGE-backward-compatible] mobile required for Mobile Banking (unchanged)
+            // + Remittance+Mobile Wallet channel.
+            'mobile_bank_id' => ['nullable', Rule::requiredIf(fn () => $request->payment_method === 'Mobile Banking'
+                || ($request->payment_method === 'Remittance' && $request->remittance_type === 'Mobile Wallet'))],
             'mobile_account_id' => 'nullable|required_with:mobile_bank_id',
             'mobile_account_no' => 'nullable|required_with:mobile_account_id',
 
@@ -231,7 +251,27 @@ class PaymentController extends Controller
 
         ]);
 
+        // Normalize entries: empty/missing debit & credit become 0, so the
+        // backend always receives numeric values for sums, DB inserts and
+        // balance math.
+        $request->merge([
+            'jaccounts' => collect($request->input('jaccounts'))
+                ->map(function ($row) {
+                    $row['debit']  = (float) ($row['debit'] ?? 0);
+                    $row['credit'] = (float) ($row['credit'] ?? 0);
+                    return $row;
+                })->all(),
+        ]);
+
         $invoice = Invoice::findOrFail($request->invoice_id);
+
+        // Payment is only allowed on approved invoices (approve flow: draft → approved).
+        if (in_array($invoice->status, ['draft', 'sent'])) {
+            return back()->withErrors([
+                'error' => 'Payment is not allowed. Invoice is not approved yet.'
+            ]);
+        }
+
         //  Calculate current due
         $paid = $invoice->payments()->sum('amount');
         $due  = $invoice->total_amount - $paid;
@@ -268,19 +308,17 @@ class PaymentController extends Controller
                 'mobile_bank_id'    => $validated['mobile_bank_id'],
                 'mobile_account_id' => $validated['mobile_account_id'],
                 'mobile_account_no' => $validated['mobile_account_no'],
-                'notes'             => $validated['notes'],
+                'notes'             => $validated['notes'] ?? null,
                 //'reference_no'   => $request->reference_no,
             ]);
 
             // Update Invoice Status
             $newPaid = $invoice->payments()->sum('amount');
 
-            if ($newPaid == 0) {
-                $invoice->status = 'due';
-            } elseif ($newPaid < $invoice->total_amount) {
-                $invoice->status = 'partial';
-            } else {
+            if ($newPaid >= $invoice->total_amount) {
                 $invoice->status = 'paid';
+            } else {
+                $invoice->status = 'partial';
             }
 
             $invoice->save();
@@ -294,8 +332,8 @@ class PaymentController extends Controller
             $journal = JournalEntry::create([
                 'voucher_no'       => $this->generateJournalNo(),
                 'transaction_date' => $validated['payment_date'],
-                'transaction_type' => 'payment',
-                'description'      => 'Payment #' . $invoice->invoice_no
+                'transaction_type' => 'receipt',
+                'description'      => $validated['notes'] ?? null
             ]);
 
             $payment->update([
@@ -345,7 +383,7 @@ class PaymentController extends Controller
 
         return redirect()
             ->route('index')
-            ->with('success', 'Payment added successfully.');
+            ->with('success', 'Receive payment added successfully.');
     }
 
     /**
@@ -408,11 +446,18 @@ class PaymentController extends Controller
             'payment_method' => 'required|string',
             'notes'       => 'nullable|string',
 
-            'bank_id'      => 'nullable|required_if:payment_method,Card,Bank Deposit,Cheque',
+            // [ADD] same virtual Remittance channel as store() (not a DB column)
+            'remittance_type' => 'nullable|string|in:Bank,Mobile Wallet',
+
+            // [CHANGE-backward-compatible] same logic as store()
+            'bank_id'      => ['nullable', Rule::requiredIf(fn () => in_array($request->payment_method, ['Card', 'Bank Deposit', 'Cheque', 'Bank Transfer'])
+                || ($request->payment_method === 'Remittance' && $request->remittance_type === 'Bank')
+                || ($request->payment_method === 'Remittance' && empty($request->remittance_type) && empty($request->mobile_bank_id)))],
             'branch_id'    => 'nullable|required_with:bank_id',
             'account_no'   => 'nullable|required_with:branch_id',
 
-            'mobile_bank_id' => 'nullable|required_if:payment_method,Mobile Banking',
+            'mobile_bank_id' => ['nullable', Rule::requiredIf(fn () => $request->payment_method === 'Mobile Banking'
+                || ($request->payment_method === 'Remittance' && $request->remittance_type === 'Mobile Wallet'))],
             'mobile_account_id' => 'nullable|required_with:mobile_bank_id',
             'mobile_account_no' => 'nullable|required_with:mobile_account_id',
 
@@ -422,6 +467,18 @@ class PaymentController extends Controller
             'jaccounts.*.credit' => 'nullable|numeric|min:0',
             'jaccounts.*.remarks' => 'nullable|string'
 
+        ]);
+
+        // Normalize entries: empty/missing debit & credit become 0, so the
+        // backend always receives numeric values for sums, DB inserts and
+        // balance math.
+        $request->merge([
+            'jaccounts' => collect($request->input('jaccounts'))
+                ->map(function ($row) {
+                    $row['debit']  = (float) ($row['debit'] ?? 0);
+                    $row['credit'] = (float) ($row['credit'] ?? 0);
+                    return $row;
+                })->all(),
         ]);
 
         $payment = Payment::findOrFail($id);
@@ -509,6 +566,7 @@ class PaymentController extends Controller
             // Update journal entry
             $journal->update([
                 'transaction_date' => $validated['payment_date'],
+                'description' => $validated['notes'] ?? null,
             ]);
 
             // Delete old details
@@ -551,7 +609,7 @@ class PaymentController extends Controller
 
         return redirect()
             ->route('index')
-            ->with('success', 'Payment updated successfully.');
+            ->with('success', 'Receive payment updated successfully.');
     }
 
     /**
@@ -573,7 +631,7 @@ class PaymentController extends Controller
         //  If deleting this payment breaks "full paid status"
         if ($paidWithoutThis >= $invoice->total_amount) {
             return back()->withErrors([
-                'error' => 'Cannot delete this payment because invoice is already fully paid.'
+                'error' => 'Cannot delete this receive payment because invoice is already fully paid.'
             ]);
         }
 
@@ -629,6 +687,6 @@ class PaymentController extends Controller
             $payment->delete();
         });
 
-        return back()->with('success', 'Payment deleted successfully');
+        return back()->with('success', 'Receive payment deleted successfully');
     }
 }
