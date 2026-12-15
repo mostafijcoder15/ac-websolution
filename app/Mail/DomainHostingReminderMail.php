@@ -20,9 +20,7 @@ class DomainHostingReminderMail extends Mailable
 
     public function __construct(public DomainHostingManagement $record)
     {
-        $this->expireDate = $record->expire_date
-            ? Carbon::parse($record->expire_date)
-            : null;
+        $this->expireDate = $record->nextExpiryDate();
 
         $this->daysLeft = $this->expireDate
             ? (int) now()->startOfDay()->diffInDays($this->expireDate->copy()->startOfDay(), false)

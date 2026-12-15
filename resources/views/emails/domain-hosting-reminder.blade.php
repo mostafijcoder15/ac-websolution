@@ -50,16 +50,19 @@
                         <td style="padding:18px 30px 4px;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse; font-size:13px;">
                                 @php
+                                    $fmt = fn ($date) => $date ? \Carbon\Carbon::parse($date)->format('d M Y') : null;
                                     $rows = [
-                                        'Website URL'      => $record->website_url,
-                                        'Domain Panel'     => $record->domain_panel,
-                                        'Hosting Provider' => $record->provider_name,
-                                        'Hosting Plan'     => $record->hosting_plan,
-                                        'Server IP'        => $record->server_ip,
-                                        'Registration Date'=> $record->registration_date ? \Carbon\Carbon::parse($record->registration_date)->format('d M Y') : null,
-                                        'Expire Date'      => $expireDate ? $expireDate->format('d M Y') : null,
-                                        'Contact No'       => $record->contact_no,
-                                        'Domain Email'     => $record->domain_email,
+                                        'Website URL'               => $record->website_url,
+                                        'Domain Panel'              => $record->domain_panel,
+                                        'Hosting Provider'          => $record->provider_name,
+                                        'Hosting Plan'              => $record->hosting_plan,
+                                        'Server IP'                 => $record->server_ip,
+                                        'Domain Registration'       => $fmt($record->domain_registration_date),
+                                        'Domain Expire'             => $fmt($record->domain_expire_date),
+                                        'Hosting Registration'      => $fmt($record->hosting_registration_date),
+                                        'Hosting Expire'            => $fmt($record->hosting_expire_date),
+                                        'Contact No'                => $record->contact_no,
+                                        'Domain Email'              => $record->domain_email,
                                     ];
                                 @endphp
                                 @foreach($rows as $label => $value)

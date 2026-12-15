@@ -162,7 +162,7 @@ const onPaymentTypeChange = () => {
 //Journal
 
 const addAccountRow = () => {
-    form.jaccounts.push({ account_id: null, debit: 0, credit: 0, remarks: '' });
+    form.jaccounts.push({ account_id: null, debit: '', credit: '', remarks: '' });
 };
 
 const removeAccountRow = (index: number) => {

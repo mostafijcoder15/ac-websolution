@@ -25,14 +25,14 @@ const props = defineProps<{
 const form = useForm({
     jaccounts: props.invoice.currency === 'BDT'
         ? [
-              { account_id: null, debit: 0, credit: 0, remarks: '' },
-              { account_id: null, debit: 0, credit: 0, remarks: '' },
+              { account_id: null, debit: '', credit: '', remarks: '' },
+              { account_id: null, debit: '', credit: '', remarks: '' },
           ]
         : [],
 });
 
 const addAccountRow = () => {
-    form.jaccounts.push({ account_id: null, debit: 0, credit: 0, remarks: '' });
+    form.jaccounts.push({ account_id: null, debit: '', credit: '', remarks: '' });
 };
 
 const removeAccountRow = (index: number) => {
@@ -102,6 +102,17 @@ const currencySymbol = computed(() => (props.invoice.currency === 'USD' ? '$' : 
 
 let shownOnce = false;
 const submit = () => {
+    // Empty debit/credit fields (shown as placeholders) are submitted as 0.
+    // Transforming keeps the form's empty values intact if validation fails.
+    form.transform((data) => ({
+        ...data,
+        jaccounts: data.jaccounts.map((row) => ({
+            ...row,
+            debit: Number(row.debit) || 0,
+            credit: Number(row.credit) || 0,
+        })),
+    }));
+
     form.post(`/invoice/approve/${props.invoice.id}`, {
         preserveScroll: true,
 
@@ -266,6 +277,7 @@ const submit = () => {
                                                 type="number"
                                                 step="0.01"
                                                 min="0"
+                                                placeholder="0.00"
                                                 v-model.number="row.debit"
                                                 class="bg-white text-right text-black"
                                                 style="background: white"
@@ -276,6 +288,7 @@ const submit = () => {
                                             <Input
                                                 type="number"
                                                 step="0.01"
+                                                placeholder="0.00"
                                                 v-model.number="row.credit"
                                                 min="0"
                                                 class="bg-white text-right text-black"

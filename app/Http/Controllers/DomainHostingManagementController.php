@@ -6,23 +6,53 @@ use App\Mail\DomainHostingReminderMail;
 use App\Models\DomainHostingEmailLog;
 use App\Models\DomainHostingManagement;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Inertia\Inertia;
 
 class DomainHostingManagementController extends Controller
 {
+    private const SERVICE_TYPE_LABELS = [
+        'domain' => 'Domain',
+        'hosting' => 'Hosting',
+        'both' => 'Both',
+        'other' => 'Other',
+    ];
+
+    /**
+     * ANSI CASE (works on MySQL and SQLite) giving the nearest expiry date of a
+     * record, or NULL when neither service has one. Used for ordering only.
+     */
+    private const NEXT_EXPIRY_SQL = 'CASE
+        WHEN domain_expire_date IS NULL THEN hosting_expire_date
+        WHEN hosting_expire_date IS NULL THEN domain_expire_date
+        WHEN domain_expire_date < hosting_expire_date THEN domain_expire_date
+        ELSE hosting_expire_date
+    END';
+
+    /**
+     * The PDF always carries the full set of columns.
+     */
+    private const PDF_COLUMNS = [
+        'website_url', 'cpanel', 'admin', 'domain_panel', 'contact', 'registration', 'expire',
+    ];
+
     public function index(Request $request)
     {
-        $records = DomainHostingManagement::query()
-            ->select([
+        $records = $this->applyListFilters(
+            DomainHostingManagement::query()->select([
                 'id', 'website_url', 'client_name', 'cpanel_username', 'cpanel_password',
                 'admin_username', 'admin_password', 'domain_panel',
                 'domain_username', 'domain_password', 'domain_email', 'service_type', 'service_type_remarks',
-                'registration_date', 'expire_date', 'provider_name', 'contact_no',
+                'domain_registration_date', 'domain_expire_date',
+                'hosting_registration_date', 'hosting_expire_date',
+                'provider_name', 'contact_no',
                 'contact_email', 'hosting_plan', 'server_ip', 'address', 'status',
                 'notes', 'created_at', 'updated_at',
-            ])
+            ]),
+            $request
+        )
             ->withCount([
                 'emailLogs',
                 'emailLogs as emails_this_month' => fn ($query) =>
@@ -30,22 +60,14 @@ class DomainHostingManagementController extends Controller
                         ->whereYear('sent_at', now()->year)
                         ->whereMonth('sent_at', now()->month),
             ])
-            ->when($request->filled('phone'), fn ($query) =>
-                $query->where('contact_no', 'like', '%' . $request->phone . '%')
-            )
-            ->when($request->filled('expire_date'), fn ($query) =>
-                $query->whereDate('expire_date', $request->expire_date)
-            )
-            ->when($request->filled('status'), fn ($query) =>
-                $query->where('status', $request->status)
-            )
-            ->orderBy('expire_date')
-            ->paginate(40)
+            ->orderByRaw('(' . self::NEXT_EXPIRY_SQL . ') IS NULL')
+            ->orderByRaw(self::NEXT_EXPIRY_SQL)
+            ->paginate(100)
             ->withQueryString();
 
         return Inertia::render('domain_hosting/Index', [
             'records' => $records,
-            'filters' => $request->only(['phone', 'expire_date', 'status']),
+            'filters' => $request->only(['search', 'expire_date', 'status', 'service_type']),
         ]);
     }
 
@@ -58,20 +80,16 @@ class DomainHostingManagementController extends Controller
 
     public function downloadPdf(Request $request)
     {
-        $allColumns = ['website_url', 'cpanel', 'admin', 'domain_panel', 'contact', 'registration', 'expire'];
-        $requested = array_values(array_intersect($allColumns, (array) $request->input('columns', [])));
-
-        $columns = empty($requested)
-            ? $allColumns
-            : array_values(array_unique(array_merge(['registration', 'expire'], $requested)));
-
-        $records = $this->filteredRecords($request)->orderBy('expire_date')->get();
+        $records = $this->filteredRecords($request)
+            ->orderByRaw('(' . self::NEXT_EXPIRY_SQL . ') IS NULL')
+            ->orderByRaw(self::NEXT_EXPIRY_SQL)
+            ->get();
 
         $pdf = Pdf::loadView('pdf.domain-hosting-list', [
             'records' => $records,
             'subtitle' => $this->filterSubtitle($request),
             'generatedAt' => now()->format('d M Y, h:i A'),
-            'columns' => array_flip($columns),
+            'columns' => array_flip(self::PDF_COLUMNS),
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download('domain-hosting-' . now()->format('Ymd-His') . '.pdf');
@@ -186,8 +204,10 @@ class DomainHostingManagementController extends Controller
             'domain_email' => ['nullable', 'email', 'max:255'],
             'service_type' => ['required', 'in:domain,hosting,both,other'],
             'service_type_remarks' => ['nullable', 'required_if:service_type,other', 'string', 'max:255'],
-            'registration_date' => ['nullable', 'date'],
-            'expire_date' => ['nullable', 'date'],
+            'domain_registration_date' => ['nullable', 'date'],
+            'domain_expire_date' => ['nullable', 'date', 'after_or_equal:domain_registration_date'],
+            'hosting_registration_date' => ['nullable', 'date'],
+            'hosting_expire_date' => ['nullable', 'date', 'after_or_equal:hosting_registration_date'],
             'provider_name' => ['nullable', 'string', 'max:255'],
             'contact_no' => ['nullable', 'string', 'max:50'],
             'contact_email' => ['nullable', 'email', 'max:255'],
@@ -204,38 +224,78 @@ class DomainHostingManagementController extends Controller
         return DomainHostingManagement::select([
             'id', 'website_url', 'client_name', 'cpanel_username', 'admin_username',
             'domain_panel', 'domain_username', 'domain_email', 'service_type', 'service_type_remarks',
-            'registration_date', 'expire_date', 'provider_name', 'contact_no',
+            'domain_registration_date', 'domain_expire_date',
+            'hosting_registration_date', 'hosting_expire_date',
+            'provider_name', 'contact_no',
             'contact_email', 'hosting_plan', 'server_ip', 'address', 'status', 'notes',
         ])->findOrFail($id);
     }
 
+    /**
+     * Shared filter pipeline so the list page and the PDF export never drift apart.
+     */
+    private function applyListFilters(Builder $query, Request $request): Builder
+    {
+        $search = $this->searchTerm($request);
+
+        return $query
+            ->when($search !== '', fn (Builder $q) =>
+                $q->where(function (Builder $inner) use ($search) {
+                    $term = '%' . addcslashes($search, '%_\\') . '%';
+
+                    $inner->where('contact_no', 'like', $term)
+                        ->orWhere('website_url', 'like', $term);
+                })
+            )
+            ->when($request->filled('expire_date'), fn (Builder $q) =>
+                $q->where(function (Builder $inner) use ($request) {
+                    $inner->whereDate('domain_expire_date', $request->expire_date)
+                        ->orWhereDate('hosting_expire_date', $request->expire_date);
+                })
+            )
+            ->when($request->filled('status'), fn (Builder $q) =>
+                $q->where('status', $request->status)
+            )
+            ->when($request->filled('service_type'), fn (Builder $q) =>
+                $q->where('service_type', $request->service_type)
+            );
+    }
+
+    private function searchTerm(Request $request): string
+    {
+        $value = $request->input('search', $request->input('phone'));
+
+        return is_string($value) ? trim($value) : '';
+    }
+
     private function filteredRecords(Request $request)
     {
-        return DomainHostingManagement::query()
-            ->select([
+        return $this->applyListFilters(
+            DomainHostingManagement::query()->select([
                 'id', 'website_url', 'client_name', 'cpanel_username', 'cpanel_password',
                 'admin_username', 'admin_password', 'domain_panel',
                 'domain_username', 'domain_password', 'domain_email', 'service_type', 'service_type_remarks',
-                'registration_date', 'expire_date', 'provider_name', 'contact_no',
+                'domain_registration_date', 'domain_expire_date',
+                'hosting_registration_date', 'hosting_expire_date',
+                'provider_name', 'contact_no',
                 'contact_email', 'hosting_plan', 'server_ip', 'address', 'status', 'notes',
-            ])
-            ->when($request->filled('phone'), fn ($query) =>
-                $query->where('contact_no', 'like', '%' . $request->phone . '%')
-            )
-            ->when($request->filled('expire_date'), fn ($query) =>
-                $query->whereDate('expire_date', $request->expire_date)
-            )
-            ->when($request->filled('status'), fn ($query) =>
-                $query->where('status', $request->status)
-            );
+            ]),
+            $request
+        );
+    }
+
+    private function serviceTypeLabel(string $type): string
+    {
+        return self::SERVICE_TYPE_LABELS[$type] ?? ucfirst($type);
     }
 
     private function filterSubtitle(Request $request): string
     {
         $filters = [];
-        if ($request->filled('phone')) $filters[] = 'Client Phone: ' . $request->phone;
+        if (($search = $this->searchTerm($request)) !== '') $filters[] = 'Search: ' . $search;
         if ($request->filled('expire_date')) $filters[] = 'Expire Date: ' . $request->expire_date;
         if ($request->filled('status')) $filters[] = 'Status: ' . ucfirst($request->status);
+        if ($request->filled('service_type')) $filters[] = 'Service Type: ' . $this->serviceTypeLabel($request->service_type);
 
         return $filters ? implode(' | ', $filters) : 'All domain and hosting records';
     }

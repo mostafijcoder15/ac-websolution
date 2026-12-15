@@ -54,8 +54,16 @@
         <tbody>
             @forelse($records as $i => $r)
                 @php
-                    $expire = $r->expire_date ? \Carbon\Carbon::parse($r->expire_date) : null;
-                    $daysLeft = $expire ? (int) now()->startOfDay()->diffInDays($expire->copy()->startOfDay(), false) : null;
+                    $daysLeftOf = function ($date) {
+                        if (!$date) {
+                            return null;
+                        }
+                        $target = \Carbon\Carbon::parse($date)->startOfDay();
+
+                        return (int) now()->startOfDay()->diffInDays($target, false);
+                    };
+                    $domainExpire = $r->domain_expire_date;
+                    $hostingExpire = $r->hosting_expire_date;
                 @endphp
                 <tr>
                     <td class="center">{{ $i + 1 }}</td>
@@ -78,18 +86,37 @@
                             @endif
                         </td>
                     @endif
-                    @if(isset($columns['registration']))<td class="center">{{ $r->registration_date ? \Carbon\Carbon::parse($r->registration_date)->format('d-m-Y') : '—' }}</td>@endif
+                    @if(isset($columns['registration']))
+                        <td class="center">
+                            @if($r->domain_registration_date)
+                                <div>D: {{ \Carbon\Carbon::parse($r->domain_registration_date)->format('d-m-Y') }}</div>
+                            @endif
+                            @if($r->hosting_registration_date)
+                                <div>H: {{ \Carbon\Carbon::parse($r->hosting_registration_date)->format('d-m-Y') }}</div>
+                            @endif
+                            @if(!$r->domain_registration_date && !$r->hosting_registration_date)
+                                &mdash;
+                            @endif
+                        </td>
+                    @endif
                     @if(isset($columns['expire']))
                         <td class="center">
-                            {{ $expire ? $expire->format('d-m-Y') : '—' }}
-                            @if(!is_null($daysLeft))
-                                @if($daysLeft < 0)
-                                    <div class="expired-day">Expired ({{ abs($daysLeft) }}d)</div>
-                                @elseif($daysLeft <= 30)
-                                    <div class="warn-day">{{ $daysLeft }} days left</div>
-                                @else
-                                    <div class="muted">{{ $daysLeft }} days left</div>
-                                @endif
+                            @foreach([['D', $domainExpire], ['H', $hostingExpire]] as [$tag, $date])
+                                @continue(!$date)
+                                @php $daysLeft = $daysLeftOf($date); @endphp
+                                <div>
+                                    {{ $tag }}: {{ \Carbon\Carbon::parse($date)->format('d-m-Y') }}
+                                    @if($daysLeft < 0)
+                                        <span class="expired-day">({{ abs($daysLeft) }}d)</span>
+                                    @elseif($daysLeft <= 30)
+                                        <span class="warn-day">({{ $daysLeft }}d)</span>
+                                    @else
+                                        <span class="muted">({{ $daysLeft }}d)</span>
+                                    @endif
+                                </div>
+                            @endforeach
+                            @if(!$domainExpire && !$hostingExpire)
+                                &mdash;
                             @endif
                         </td>
                     @endif

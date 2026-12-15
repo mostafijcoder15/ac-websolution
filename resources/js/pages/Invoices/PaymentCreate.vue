@@ -546,7 +546,7 @@ const billingCurrency = (cycle) => {
                             <p v-if="hasError('payment_date')" class="text-xs text-red-500">{{ form.errors.payment_date }}</p>
                         </div>
                         <div class="grid gap-2">
-                            <Label class="font-medium text-indigo-900">Receive Method<span class="text-red-500">*</span></Label>
+                            <Label class="font-medium text-indigo-900">Payment Method<span class="text-red-500">*</span></Label>
                             <select
                                 v-model="form.payment_method"
                                 @change="onPaymentTypeChange"
