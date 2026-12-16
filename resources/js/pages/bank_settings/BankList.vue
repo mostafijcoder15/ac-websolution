@@ -183,13 +183,14 @@ function handleMobileBankSuccess() {
                         <th class="px-4 py-2 border w-35">Bank Name</th>
                         <th class="px-4 py-2 border w-35">Short Name</th>
                         <th class="px-4 py-2 border w-10">Bank Code</th>
+                        <th class="px-4 py-2 border w-10">Currency Type</th>
                         <th class="px-4 py-2 border w-10">Status</th>
                         <th class="px-4 py-2 border w-5 text-center">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         <tr v-if="!props.bankData.data || props.bankData.data.length === 0">
-                            <td colspan="6" class="text-center py-4 text-red-600 font-medium">
+                            <td colspan="7" class="text-center py-4 text-red-600 font-medium">
                                ⚠️ No data found
                             </td>
                         </tr>
@@ -206,6 +207,9 @@ function handleMobileBankSuccess() {
                             </td>
                             <td class="px-4 py-3 border">
                                 <div class="font-medium text-gray-900">{{ bank.bank_code }}</div>
+                            </td>
+                            <td class="px-4 py-3 border">
+                                <div class="font-medium text-gray-900">{{ bank.currency_type || 'BDT' }}</div>
                             </td>
                             <td class="px-4 py-2 border text-gray-900">
 

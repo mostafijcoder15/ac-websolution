@@ -11,6 +11,7 @@ class Bank extends Model
         'bank_type',
         'short_name',
         'bank_code',
+        'currency_type',
         'status',
     ];
 }

@@ -6,7 +6,7 @@ import { type BreadcrumbItem } from '@/types';
 import Swal from 'sweetalert2'
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Edit, Trash2, Eye } from 'lucide-vue-next'
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount } from 'vue'
 import dayjs from "dayjs";
 import flatpickr from 'flatpickr'
 
@@ -20,6 +20,7 @@ const breadcrumbs: BreadcrumbItem[] = [
 const props = defineProps<{
     vouchers: any;
     paymentTypes: Array<string>;
+    banks: Array<any>;
     filters: Record<string, string | undefined>;
 }>();
 
@@ -29,7 +30,25 @@ const form = useForm({
     date_to:      props.filters?.date_to      || '',
     payment_type: props.filters?.payment_type || '',
     status:       props.filters?.status       || '',
+    bank_id:      props.filters?.bank_id      || '',
 })
+
+const showBankFilter = computed(() => form.payment_type === 'Dual Currency Card (USD)');
+
+const dualCurrencyBanks = computed(() => {
+    return (props.banks || []).filter((bank) => {
+        const type = bank.currency_type || 'BDT';
+        return type === 'Dual Currency (BDT & USD)' || type === 'USD';
+    });
+});
+
+function onPaymentTypeChange() {
+    if (!showBankFilter.value) {
+        form.bank_id = '';
+    } else if (form.bank_id && !dualCurrencyBanks.value.some((b) => String(b.id) === String(form.bank_id))) {
+        form.bank_id = '';
+    }
+}
 
 function filter() {
     form.get(purchase().url)
@@ -50,6 +69,7 @@ function downloadPdf() {
     if (form.date_to)      params.set('date_to',      form.date_to)
     if (form.payment_type) params.set('payment_type', form.payment_type)
     if (form.status)       params.set('status',       form.status)
+    if (form.bank_id)      params.set('bank_id',      form.bank_id)
 
     window.open(`/purchase/list-pdf?${params.toString()}`, '_blank')
 }
@@ -129,10 +149,10 @@ onBeforeUnmount(() => {
                         </h6>
                     </div>
                     <form @submit.prevent="filter" class="space-y-6">
-                        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
 
                             <!-- Purchase No -->
-                            <div class="md:col-span-3">
+                            <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Purchase No</label>
                                 <input v-model="form.voucher_no"
                                     type="text"
@@ -143,7 +163,7 @@ onBeforeUnmount(() => {
                             </div>
 
                             <!-- From Date -->
-                            <div class="md:col-span-2">
+                            <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">From Date</label>
                                 <input
                                     ref="fromDateRef"
@@ -155,7 +175,7 @@ onBeforeUnmount(() => {
                             </div>
 
                             <!-- To Date -->
-                            <div class="md:col-span-2">
+                            <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">To Date</label>
                                 <input
                                     ref="toDateRef"
@@ -167,9 +187,10 @@ onBeforeUnmount(() => {
                             </div>
 
                             <!-- Payment Type -->
-                            <div class="md:col-span-2">
+                            <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Payment Type</label>
                                 <select v-model="form.payment_type"
+                                    @change="onPaymentTypeChange"
                                     class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
                                 >
                                     <option value="">All Types</option>
@@ -177,8 +198,19 @@ onBeforeUnmount(() => {
                                 </select>
                             </div>
 
+                            <!-- Bank (for Dual Currency Card USD) -->
+                            <div v-if="showBankFilter">
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Bank</label>
+                                <select v-model="form.bank_id"
+                                    class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
+                                >
+                                    <option value="">All Banks</option>
+                                    <option v-for="bank in dualCurrencyBanks" :key="bank.id" :value="bank.id">{{ bank.bank_name }}</option>
+                                </select>
+                            </div>
+
                             <!-- Status -->
-                            <div class="md:col-span-2">
+                            <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Status</label>
                                 <select v-model="form.status"
                                     class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
@@ -190,8 +222,8 @@ onBeforeUnmount(() => {
                                 </select>
                             </div>
 
-                            <!-- Buttons -->
-                            <div class="md:col-span-2 flex gap-2">
+                            <!-- Buttons (always on the 3rd row) -->
+                            <div class="flex gap-2 md:col-span-3">
                                 <button
                                     type="submit"
                                     :disabled="form.processing"
@@ -304,11 +336,17 @@ onBeforeUnmount(() => {
                                         'border-cyan-200 bg-cyan-50 text-cyan-700': voucher.payment_type === 'Bank Transfer',
                                         'border-blue-200 bg-blue-50 text-blue-700': voucher.payment_type === 'Card',
                                         'bg-pink-50 text-pink-700 border-pink-200': voucher.payment_type === 'Mobile Banking',
+                                        'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200': voucher.payment_type === 'Dual Currency Card (USD)',
                                         'bg-gray-50 text-gray-700 border-gray-300': voucher.payment_type === 'Other'
                                     }"
                                 >
                                     {{ voucher.payment_type }}
                                 </span>
+                                <div v-if="voucher.bank?.bank_name || voucher.mobileBank?.bank_name"
+                                    class="mt-1 text-xs text-gray-600"
+                                >
+                                    {{ voucher.bank?.bank_name || voucher.mobileBank?.bank_name }}
+                                </div>
                             </td>
 
                             <td class="px-4 py-2 border">

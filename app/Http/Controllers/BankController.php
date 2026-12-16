@@ -40,6 +40,7 @@ class BankController extends Controller
             'bank_name' => 'required|string|max:255',
             'short_name' => 'nullable|string|max:255',
             'bank_code' => 'nullable|string|max:30',
+            'currency_type' => 'nullable|string|in:BDT,USD,Dual Currency (BDT & USD)',
             'status'  => 'nullable|boolean',
         ]);
 
@@ -76,6 +77,7 @@ class BankController extends Controller
             'bank_name' => 'required|string|max:255',
             'short_name' => 'nullable|string|max:255',
             'bank_code' => 'nullable|string|max:30',
+            'currency_type' => 'nullable|string|in:BDT,USD,Dual Currency (BDT & USD)',
             'status'  => 'nullable|boolean',
         ]);
 
@@ -83,6 +85,7 @@ class BankController extends Controller
             'bank_name' => $validated['bank_name'],
             'short_name' => $validated['short_name'],
             'bank_code' => $validated['bank_code'],
+            'currency_type' => $validated['currency_type'] ?? 'BDT',
             'status' => $validated['status'],
         ]);
 

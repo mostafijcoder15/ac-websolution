@@ -25,3 +25,5 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
+/.kilo
+/.workbuddy-ai/memory/*.md

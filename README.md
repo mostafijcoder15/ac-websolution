@@ -1,6 +1,13 @@
 # AC Web Solution
 
-A modern, scalable web application built with **Laravel 12, Vue.js 3, Inertia.js, and Tailwind CSS**. This project follows modern web development practices with a focus on clean code, maintainability, performance, and user-friendly interfaces.
+A modern and comprehensive **Accounting & Business Management System** built to simplify financial operations, manage business transactions, and streamline accounting processes.
+
+AC Web Solution provides a centralized platform for managing invoices, payments, accounts, financial transactions, and business operations with an organized and user-friendly interface.
+
+## 🌐 Live Application
+
+- **Website:** https://ac.websolutionbd.biz/
+- **Login:** https://ac.websolutionbd.biz/login
 
 ## 🚀 Technology Stack
 
@@ -14,114 +21,83 @@ A modern, scalable web application built with **Laravel 12, Vue.js 3, Inertia.js
 | MySQL | Relational database |
 | Vite | Frontend build tool |
 
-## ✨ Key Highlights
+## ✨ Key Features
 
-- Modern Laravel application architecture.
-- Reactive frontend using Vue.js 3.
-- Seamless frontend and backend integration with Inertia.js.
-- Responsive UI with Tailwind CSS.
-- Database management using MySQL.
-- Maintainable and reusable code structure.
-- Modern asset compilation using Vite.
+### 1. Dashboard
+- Centralized accounting dashboard.
+- Financial overview and business statistics.
+- Income and expense summaries.
+- Account balance overview.
+- Quick access to accounting operations.
 
-## 📋 Requirements
+### 2. Chart of Accounts
+- Manage account categories.
+- Create and maintain individual accounts.
+- Organize financial accounts.
+- Monitor account balances.
 
-Before installing the project, make sure you have:
+### 3. Journal Entries
+- Create and manage journal entries.
+- Debit and credit transaction management.
+- Double-entry bookkeeping support.
+- Track financial adjustments.
+- Maintain accounting records.
 
-- PHP 8.2 or higher
-- Composer
-- Node.js and npm
-- MySQL
-- Git
+### 4. Invoice Management
+- Create and manage customer invoices.
+- Invoice numbering and tracking.
+- Manage invoice payments.
+- Monitor outstanding balances.
+- Track invoice status.
 
-## ⚙️ Installation
+### 5. Payment Management
+- Record customer payments.
+- Manage payment transactions.
+- Track received and outstanding payments.
+- Maintain payment history.
 
-### 1. Clone the Repository
+### 6. Expense Management
+- Record business expenses.
+- Categorize expenses.
+- Track expense transactions.
+- Monitor business expenditures.
 
-```bash
-git clone https://github.com/mostafijcoder15/ac-websolution.git
+### 7. Financial Reporting
+- Account balance reports.
+- Transaction reports.
+- Income and expense summaries.
+- Journal reports.
+- Financial performance overview.
 
-cd ac-websolution
-```
+### 8. User & Role Management
+- User account management.
+- Role-based access control.
+- Permission management.
+- Secure application access.
 
-### 2. Install PHP Dependencies
+## 🏗️ Application Architecture
 
-```bash
-composer install
-```
+The application follows the Laravel MVC architecture with Inertia.js integration.
 
-### 3. Configure Environment
+- **Backend:** Laravel handles business logic, routing, authentication, and financial transaction processing.
+- **Frontend:** Vue.js provides a reactive and interactive user interface.
+- **Integration:** Inertia.js connects Laravel and Vue.js.
+- **Database:** MySQL manages accounting and business data.
+- **Styling:** Tailwind CSS provides a responsive and modern UI.
+- **Asset Management:** Vite handles frontend asset compilation.
 
-```bash
-cp .env.example .env
-```
+## 💡 Key Highlights
 
-Generate the application key:
-
-```bash
-php artisan key:generate
-```
-
-### 4. Configure Database
-
-Update your `.env` file with your MySQL database credentials:
-
-```env
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=ac_websolution
-DB_USERNAME=root
-DB_PASSWORD=
-```
-
-Create the database before running migrations.
-
-### 5. Run Database Migrations
-
-```bash
-php artisan migrate
-```
-
-### 6. Install Frontend Dependencies
-
-```bash
-npm install
-```
-
-### 7. Start the Development Server
-
-```bash
-npm run dev
-```
-
-In another terminal:
-
-```bash
-php artisan serve
-```
-
-Visit:
-
-```text
-http://127.0.0.1:8000
-```
-
-## 🏗️ Build for Production
-
-Compile frontend assets for production:
-
-```bash
-npm run build
-```
-
-## 📸 Screenshots
-
-Add application screenshots here to showcase the user interface and project functionality.
-
-<!-- Example:
-![Dashboard](screenshots/dashboard.png)
--->
+- Modern accounting application architecture.
+- Double-entry bookkeeping principles.
+- Structured financial transaction management.
+- Debit and credit accounting operations.
+- Invoice and payment management.
+- Organized chart of accounts.
+- Financial reporting and transaction tracking.
+- Reusable and maintainable code structure.
+- Responsive user interface.
+- Scalable Laravel application architecture.
 
 ## 👨‍💻 Author
 
@@ -129,9 +105,9 @@ Add application screenshots here to showcase the user interface and project func
 
 Senior Software Engineer | Full Stack Developer
 
-- GitHub: [@mostafijcoder15](https://github.com/mostafijcoder15)
-- LinkedIn: [LinkedIn Profile](YOUR_LINKEDIN_URL)
+- GitHub: https://github.com/mostafijcoder15
+- LinkedIn: www.linkedin.com/in/md-mostafijur-rahman-889366121
 
 ## 📄 License
 
-This project is available for learning and portfolio demonstration. Please contact the author before using or redistributing it commercially.
+This project is available for portfolio and demonstration purposes. Please contact the author for permission before using or redistributing it commercially.

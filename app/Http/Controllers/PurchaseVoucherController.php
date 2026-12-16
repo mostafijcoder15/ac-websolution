@@ -35,7 +35,8 @@ class PurchaseVoucherController extends Controller
                 'vendor:id,name,country_id',
                 'vendor.country:id,name',
                 'bank:id,bank_name',
-                'branch:id,name,account_holder_type,account_type,bank_account_no'
+                'branch:id,name,account_holder_type,account_type,bank_account_no',
+                'mobileBank:id,bank_name'
                 ])
             ->withCount('purchaseDetails')
             ->when($request->filled('voucher_no'), fn($q) =>
@@ -53,6 +54,9 @@ class PurchaseVoucherController extends Controller
             ->when($request->filled('status'), fn($q) =>
                 $q->where('status', $request->status)
             )
+            ->when($request->filled('bank_id'), fn($q) =>
+                $q->where('bank_id', $request->bank_id)
+            )
             ->latest('id')
             ->paginate(40)
             ->withQueryString();
@@ -63,10 +67,17 @@ class PurchaseVoucherController extends Controller
             ->orderBy('payment_type')
             ->pluck('payment_type');
 
+        $banks = Bank::select('id', 'bank_name', 'currency_type')
+            ->where('bank_type', 'bank')
+            ->where('status', 1)
+            ->orderBy('bank_name', 'ASC')
+            ->get();
+
         return Inertia::render('purchase/PurchaseVoucherList', [
             'vouchers' => $vouchers,
             'paymentTypes' => $paymentTypes,
-            'filters' => $request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status']),
+            'banks' => $banks,
+            'filters' => $request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status', 'bank_id']),
         ]);
     }
 
@@ -92,6 +103,10 @@ class PurchaseVoucherController extends Controller
         if (!empty($filters['date_from']))    $parts[] = 'From: ' . $filters['date_from'];
         if (!empty($filters['date_to']))      $parts[] = 'To: ' . $filters['date_to'];
         if (!empty($filters['payment_type'])) $parts[] = 'Payment: ' . $filters['payment_type'];
+        if (!empty($filters['bank_id'])) {
+            $bankName = Bank::whereKey($filters['bank_id'])->value('bank_name');
+            $parts[] = 'Bank: ' . ($bankName ?? $filters['bank_id']);
+        }
         if (!empty($filters['status']))       $parts[] = 'Status: ' . ucfirst($filters['status']);
         return $parts ? implode(' | ', $parts) : 'All Records';
     }
@@ -115,7 +130,7 @@ class PurchaseVoucherController extends Controller
 
         $vendors    = Vendor::select('id','name')->orderBy('name', 'asc')->get();
 
-        $banks = Bank::select('id','bank_name')
+        $banks = Bank::select('id','bank_name','currency_type')
             ->where('bank_type','bank')
             ->where('status', 1)
             ->orderBy('bank_name','ASC')
@@ -181,8 +196,8 @@ class PurchaseVoucherController extends Controller
             'vendor_id'    => 'required|exists:vendors,id',
             'voucher_date' => 'required|date_format:d-m-Y',
             'status'       => ['required', Rule::in(['pending', 'paid', 'partial'])],
-            'payment_type' => 'required|string|max:30',
-            'bank_id' => 'nullable|required_if:payment_type,Card,Bank Deposit,Cheque',
+            'payment_type' => ['required', Rule::in(['Cash', 'Cheque', 'Bank Deposit', 'Bank Transfer', 'Card', 'Mobile Banking', 'Dual Currency Card (USD)', 'Other'])],
+            'bank_id' => 'nullable|required_if:payment_type,Card,Bank Deposit,Bank Transfer,Cheque,Dual Currency Card (USD)',
             'branch_id' => 'nullable|required_with:bank_id',
             'account_no' => 'nullable|required_with:branch_id',
 
@@ -362,6 +377,9 @@ class PurchaseVoucherController extends Controller
             ->when($request->filled('status'), fn($q) =>
                 $q->where('status', $request->status)
             )
+            ->when($request->filled('bank_id'), fn($q) =>
+                $q->where('bank_id', $request->bank_id)
+            )
             ->latest('id');
 
         $vouchers = $query->get();
@@ -372,11 +390,11 @@ class PurchaseVoucherController extends Controller
 
         $pdf = Pdf::loadView('pdf.purchase-list', [
             'vouchers'      => $vouchers,
-            'filters'       => $request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status']),
+            'filters'       => $request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status', 'bank_id']),
             'generatedAt'   => now()->format('d M Y, h:i A'),
             'grandTotal'    => $grandTotal,
             'grandTotalBdt' => $grandTotalBdt,
-            'subtitle'      => $this->buildFilterSubtitle($request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status'])),
+            'subtitle'      => $this->buildFilterSubtitle($request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status', 'bank_id'])),
         ])->setPaper('a4', 'landscape');
 
         $filename = 'purchase-list-' . now()->format('Ymd-His') . '.pdf';
@@ -472,7 +490,7 @@ class PurchaseVoucherController extends Controller
             ->get();
 
 
-        $banks = Bank::select('id','bank_name')
+        $banks = Bank::select('id','bank_name','currency_type')
             ->where('bank_type','bank')
             ->where('status', 1)
             ->orderBy('bank_name','ASC')
@@ -559,10 +577,10 @@ class PurchaseVoucherController extends Controller
             'vendor_id'    => 'required|exists:vendors,id',
             'voucher_date' => 'required|date_format:d-m-Y',
             'status'       => ['required', Rule::in(['pending','paid','partial'])],
-            'payment_type' => 'required|string|max:30',
+            'payment_type' => ['required', Rule::in(['Cash', 'Cheque', 'Bank Deposit', 'Bank Transfer', 'Card', 'Mobile Banking', 'Dual Currency Card (USD)', 'Other'])],
             'remarks' => 'nullable|string|max:255',
 
-            'bank_id'   => 'nullable|required_if:payment_type,Card,Bank Deposit,Cheque',
+            'bank_id'   => 'nullable|required_if:payment_type,Card,Bank Deposit,Bank Transfer,Cheque,Dual Currency Card (USD)',
             'branch_id' => 'nullable|required_with:bank_id',
             'account_no'=> 'nullable|required_with:branch_id',
 

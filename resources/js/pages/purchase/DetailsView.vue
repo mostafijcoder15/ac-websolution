@@ -161,6 +161,7 @@ const formatCurrency = (value: number) => {
                                     'border-cyan-200 bg-cyan-50 text-cyan-700': voucher.payment_type === 'Bank Transfer',
                                     'bg-blue-50 text-blue-700 border-blue-200': voucher.payment_type === 'Card',
                                     'bg-pink-50 text-pink-700 border-pink-200': voucher.payment_type === 'Mobile Banking',
+                                    'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200': voucher.payment_type === 'Dual Currency Card (USD)',
                                     'bg-gray-50 text-gray-700 border-gray-300': voucher.payment_type === 'Other'
                                 }"
                             >
@@ -170,7 +171,7 @@ const formatCurrency = (value: number) => {
 
                         <!-- Bank Info -->
                         <div
-                            v-if="['Card','Bank Deposit','Cheque'].includes(voucher.payment_type)"
+                            v-if="['Card','Bank Deposit','Bank Transfer','Cheque','Dual Currency Card (USD)'].includes(voucher.payment_type)"
                             class="space-y-3"
                         >
                             <div>

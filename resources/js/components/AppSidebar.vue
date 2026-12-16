@@ -3,6 +3,7 @@ import NavMain from '@/components/NavMain.vue';
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
@@ -245,11 +246,6 @@ const mainNavItems: NavItem[] = [
         href: route('change_password'),
         icon: Lock,
     },
-    {
-        title: 'Log out',
-        href: logout(),
-        icon: LogoutIcon,
-    },
 ];
 </script>
 
@@ -270,6 +266,25 @@ const mainNavItems: NavItem[] = [
         <SidebarContent class="bg-gray-700">
             <NavMain :items="mainNavItems" class="text-white mt-5" />
         </SidebarContent>
+
+        <!-- Fixed logout button: stays at the bottom and does not scroll -->
+        <SidebarFooter class="shrink-0 px-2 py-2" style="background-color: #2c2266;">
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton as-child :tooltip="'Log out'">
+                        <Link
+                            :href="logout()"
+                            method="post"
+                            as="button"
+                            class="flex w-full items-center gap-2 rounded-md bg-green-600 px-2 py-1.5 text-white transition-colors hover:bg-green-700 hover:text-white"
+                        >
+                            <LogoutIcon class="h-5 w-5 shrink-0" />
+                            <span>Log out</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarFooter>
     </Sidebar>
     <slot />
 </template>

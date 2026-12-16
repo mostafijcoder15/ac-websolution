@@ -118,8 +118,30 @@ const grandTotalBDT = computed<number>(() => {
 });
 
 const showBankFields = computed(() => {
-    return ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque'].includes(form.payment_type);
+    return ['Card', 'Bank Deposit', 'Bank Transfer', 'Cheque', 'Dual Currency Card (USD)'].includes(form.payment_type);
 });
+
+const isDualCurrencyCard = computed(() => form.payment_type === 'Dual Currency Card (USD)');
+
+const availableBanks = computed(() => {
+    return props.banks.filter((bank) => {
+        const type = bank.currency_type || 'BDT';
+        return type === 'Dual Currency (BDT & USD)' || type === form.currency;
+    });
+});
+
+const onCurrencyChange = () => {
+    if (isDualCurrencyCard.value) {
+        form.currency = 'USD';
+        return;
+    }
+
+    if (form.bank_id && !availableBanks.value.some((b) => b.id === form.bank_id)) {
+        form.bank_id = '';
+        form.branch_id = '';
+        form.account_no = '';
+    }
+};
 
 const setAccountNo = () => {
     const branch = props.branches.find((b) => b.id === form.branch_id);
@@ -147,6 +169,16 @@ const setMobileAccount = () => {
 
 const onPaymentTypeChange = () => {
     form.clearErrors('payment_type');
+
+    if (isDualCurrencyCard.value) {
+        form.currency = 'USD';
+    }
+
+    if (form.bank_id && !availableBanks.value.some((b) => b.id === form.bank_id)) {
+        form.bank_id = '';
+        form.branch_id = '';
+        form.account_no = '';
+    }
 
     if (!showBankFields.value) {
         form.bank_id = '';
@@ -407,6 +439,7 @@ const treeOptions = computed(() => {
                                 <option value="Bank Transfer">Bank Transfer</option>
                                 <option value="Card">Card</option>
                                 <option value="Mobile Banking">Mobile Banking</option>
+                                <option value="Dual Currency Card (USD)">Dual Currency Card (USD)</option>
                                 <option value="Other">Other</option>
                             </select>
                         </div>
@@ -419,7 +452,9 @@ const treeOptions = computed(() => {
                                 <!-- Currency -->
                                 <select
                                     v-model="form.currency"
-                                    class="bg-color rounded-md border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                    @change="onCurrencyChange"
+                                    :disabled="isDualCurrencyCard"
+                                    class="bg-color rounded-md border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100"
                                 >
                                     <option value="BDT">BDT</option>
                                     <option value="USD">USD</option>
@@ -460,7 +495,7 @@ const treeOptions = computed(() => {
                                 ]"
                             >
                                 <option value="">-- Select Bank --</option>
-                                <option v-for="bank in banks" :key="bank.id" :value="bank.id">
+                                <option v-for="bank in availableBanks" :key="bank.id" :value="bank.id">
                                     {{ bank.bank_name }}
                                 </option>
                             </select>

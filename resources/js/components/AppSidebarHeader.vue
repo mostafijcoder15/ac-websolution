@@ -2,6 +2,8 @@
 import Breadcrumbs from '@/components/Breadcrumbs.vue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItemType } from '@/types';
+import { usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
 withDefaults(
     defineProps<{
@@ -10,6 +12,19 @@ withDefaults(
     {
         breadcrumbs: () => [],
     },
+);
+
+const page = usePage();
+
+const userName = computed(() => page.props.auth?.user?.name ?? '');
+
+const initials = computed(() =>
+    userName.value
+        .split(' ')
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join(''),
 );
 </script>
 
@@ -22,6 +37,18 @@ withDefaults(
             <template v-if="breadcrumbs && breadcrumbs.length > 0">
                 <Breadcrumbs :breadcrumbs="breadcrumbs" />
             </template>
+        </div>
+
+        <!-- Logged-in user name, fixed at top right -->
+        <div v-if="userName" class="ml-auto flex items-center gap-2">
+            <span
+                class="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-700 text-xs font-bold text-white"
+            >
+                {{ initials }}
+            </span>
+            <span class="text-base font-semibold text-indigo-700">
+                {{ userName }}
+            </span>
         </div>
     </header>
 </template>
