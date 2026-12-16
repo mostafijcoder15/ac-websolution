@@ -26,4 +26,7 @@ yarn-error.log
 /.vscode
 /.zed
 /.kilo
+/.workbuddy
 /.workbuddy-ai/memory/*.md
+/.github
+/.freebuff
