@@ -18,6 +18,7 @@ class PurchaseVoucher extends Model
         'remarks',
         'currency',
         'exchange_rate',
+        'dual_currency_amount',
         'total_amount_bdt',
         'status',
         'bank_id',

@@ -43,10 +43,17 @@ class PurchaseVoucherController extends Controller
                 $q->where('voucher_no', 'like', "%{$request->voucher_no}%")
             )
             ->when($request->filled('date_from'), fn($q) =>
-                $q->whereDate('voucher_date', '>=', $request->date_from)
+                $q->whereDate('voucher_date', '>=', Carbon::hasFormat($request->date_from, 'd-m-Y')
+                    ? Carbon::createFromFormat('d-m-Y', $request->date_from)->format('Y-m-d')
+                    : $request->date_from)
             )
             ->when($request->filled('date_to'), fn($q) =>
-                $q->whereDate('voucher_date', '<=', $request->date_to)
+                $q->whereDate('voucher_date', '<=', Carbon::hasFormat($request->date_to, 'd-m-Y')
+                    ? Carbon::createFromFormat('d-m-Y', $request->date_to)->format('Y-m-d')
+                    : $request->date_to)
+            )
+            ->when($request->filled('vendor_id'), fn($q) =>
+                $q->where('vendor_id', $request->vendor_id)
             )
             ->when($request->filled('payment_type'), fn($q) =>
                 $q->where('payment_type', $request->payment_type)
@@ -73,11 +80,16 @@ class PurchaseVoucherController extends Controller
             ->orderBy('bank_name', 'ASC')
             ->get();
 
+        $vendors = Vendor::select('id', 'name')
+            ->orderBy('name', 'ASC')
+            ->get();
+
         return Inertia::render('purchase/PurchaseVoucherList', [
             'vouchers' => $vouchers,
             'paymentTypes' => $paymentTypes,
             'banks' => $banks,
-            'filters' => $request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status', 'bank_id']),
+            'vendors' => $vendors,
+            'filters' => $request->only(['voucher_no', 'date_from', 'date_to', 'vendor_id', 'payment_type', 'status', 'bank_id']),
         ]);
     }
 
@@ -102,6 +114,10 @@ class PurchaseVoucherController extends Controller
         if (!empty($filters['voucher_no']))   $parts[] = 'Voucher: ' . $filters['voucher_no'];
         if (!empty($filters['date_from']))    $parts[] = 'From: ' . $filters['date_from'];
         if (!empty($filters['date_to']))      $parts[] = 'To: ' . $filters['date_to'];
+        if (!empty($filters['vendor_id'])) {
+            $vendorName = Vendor::whereKey($filters['vendor_id'])->value('name');
+            $parts[] = 'Vendor: ' . ($vendorName ?? $filters['vendor_id']);
+        }
         if (!empty($filters['payment_type'])) $parts[] = 'Payment: ' . $filters['payment_type'];
         if (!empty($filters['bank_id'])) {
             $bankName = Bank::whereKey($filters['bank_id'])->value('bank_name');
@@ -209,6 +225,7 @@ class PurchaseVoucherController extends Controller
 
             'currency'      => ['required', Rule::in(['BDT', 'USD'])],
             'exchange_rate' => 'nullable|required_if:currency,USD|numeric|min:0.0001',
+            'dual_currency_amount' => 'nullable|numeric|min:0',
 
             'total_amount' => 'required|numeric|min:0',
 
@@ -251,9 +268,11 @@ class PurchaseVoucherController extends Controller
         )->format('Y-m-d');
 
         $validated['total_amount_bdt'] =
-            $validated['currency'] === 'USD'
-                ? $validated['total_amount'] * $validated['exchange_rate']
-                : $validated['total_amount'];
+            $validated['payment_type'] === 'Dual Currency Card (USD)'
+                ? $validated['total_amount']
+                : ($validated['currency'] === 'USD'
+                    ? $validated['total_amount'] * $validated['exchange_rate']
+                    : $validated['total_amount']);
 
         DB::transaction(function () use ($validated) {
 
@@ -273,6 +292,9 @@ class PurchaseVoucherController extends Controller
                 'remarks'           => $validated['remarks'] ?? null,
                 'currency'          => $validated['currency'],
                 'exchange_rate'     => $validated['exchange_rate'],
+                'dual_currency_amount' => $validated['payment_type'] === 'Dual Currency Card (USD)'
+                    ? ($validated['dual_currency_amount'] ?? null)
+                    : null,
                 'total_amount'      => $validated['total_amount'],
                 'total_amount_bdt'  => $validated['total_amount_bdt'],
             ]);
@@ -366,10 +388,17 @@ class PurchaseVoucherController extends Controller
                 $q->where('voucher_no', 'like', "%{$request->voucher_no}%")
             )
             ->when($request->filled('date_from'), fn($q) =>
-                $q->whereDate('voucher_date', '>=', $request->date_from)
+                $q->whereDate('voucher_date', '>=', Carbon::hasFormat($request->date_from, 'd-m-Y')
+                    ? Carbon::createFromFormat('d-m-Y', $request->date_from)->format('Y-m-d')
+                    : $request->date_from)
             )
             ->when($request->filled('date_to'), fn($q) =>
-                $q->whereDate('voucher_date', '<=', $request->date_to)
+                $q->whereDate('voucher_date', '<=', Carbon::hasFormat($request->date_to, 'd-m-Y')
+                    ? Carbon::createFromFormat('d-m-Y', $request->date_to)->format('Y-m-d')
+                    : $request->date_to)
+            )
+            ->when($request->filled('vendor_id'), fn($q) =>
+                $q->where('vendor_id', $request->vendor_id)
             )
             ->when($request->filled('payment_type'), fn($q) =>
                 $q->where('payment_type', $request->payment_type)
@@ -388,13 +417,15 @@ class PurchaseVoucherController extends Controller
         $grandTotal    = $vouchers->sum('total_amount');
         $grandTotalBdt = $vouchers->sum('total_amount_bdt');
 
+        $filterData = $request->only(['voucher_no', 'date_from', 'date_to', 'vendor_id', 'payment_type', 'status', 'bank_id']);
+
         $pdf = Pdf::loadView('pdf.purchase-list', [
             'vouchers'      => $vouchers,
-            'filters'       => $request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status', 'bank_id']),
+            'filters'       => $filterData,
             'generatedAt'   => now()->format('d M Y, h:i A'),
             'grandTotal'    => $grandTotal,
             'grandTotalBdt' => $grandTotalBdt,
-            'subtitle'      => $this->buildFilterSubtitle($request->only(['voucher_no', 'date_from', 'date_to', 'payment_type', 'status', 'bank_id'])),
+            'subtitle'      => $this->buildFilterSubtitle($filterData),
         ])->setPaper('a4', 'landscape');
 
         $filename = 'purchase-list-' . now()->format('Ymd-His') . '.pdf';
@@ -590,6 +621,7 @@ class PurchaseVoucherController extends Controller
 
             'currency' => ['required', Rule::in(['BDT','USD'])],
             'exchange_rate' => 'nullable|numeric',
+            'dual_currency_amount' => 'nullable|numeric|min:0',
             'total_amount' => 'required|numeric|min:0',
 
             'items' => 'required|array|min:1',
@@ -645,11 +677,16 @@ class PurchaseVoucherController extends Controller
                 'remarks' => $validated['remarks'] ?? null,
                 'currency' => $validated['currency'],
                 'exchange_rate' => $validated['exchange_rate'],
+                'dual_currency_amount' => $validated['payment_type'] === 'Dual Currency Card (USD)'
+                    ? ($validated['dual_currency_amount'] ?? null)
+                    : null,
                 'total_amount' => $validated['total_amount'],
                 'total_amount_bdt' =>
-                    $validated['currency'] === 'USD'
-                        ? $validated['total_amount'] * $validated['exchange_rate']
-                        : $validated['total_amount'],
+                    $validated['payment_type'] === 'Dual Currency Card (USD)'
+                        ? $validated['total_amount']
+                        : ($validated['currency'] === 'USD'
+                            ? $validated['total_amount'] * $validated['exchange_rate']
+                            : $validated['total_amount']),
             ]);
 
             $existingIds = $voucher->purchaseDetails()->pluck('id')->toArray();

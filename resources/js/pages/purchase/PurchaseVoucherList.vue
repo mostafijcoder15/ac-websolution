@@ -21,6 +21,7 @@ const props = defineProps<{
     vouchers: any;
     paymentTypes: Array<string>;
     banks: Array<any>;
+    vendors: Array<any>;
     filters: Record<string, string | undefined>;
 }>();
 
@@ -28,6 +29,7 @@ const form = useForm({
     voucher_no:   props.filters?.voucher_no   || '',
     date_from:    props.filters?.date_from    || '',
     date_to:      props.filters?.date_to      || '',
+    vendor_id:    props.filters?.vendor_id    || '',
     payment_type: props.filters?.payment_type || '',
     status:       props.filters?.status       || '',
     bank_id:      props.filters?.bank_id      || '',
@@ -55,7 +57,13 @@ function filter() {
 }
 
 function resetFilter() {
-    form.reset()
+    form.voucher_no = ''
+    form.date_from = ''
+    form.date_to = ''
+    form.vendor_id = ''
+    form.payment_type = ''
+    form.status = ''
+    form.bank_id = ''
     if (fpFrom) fpFrom.clear()
     if (fpTo) fpTo.clear()
     router.get(purchase().url)
@@ -67,6 +75,7 @@ function downloadPdf() {
     if (form.voucher_no)   params.set('voucher_no',   form.voucher_no)
     if (form.date_from)    params.set('date_from',    form.date_from)
     if (form.date_to)      params.set('date_to',      form.date_to)
+    if (form.vendor_id)    params.set('vendor_id',    form.vendor_id)
     if (form.payment_type) params.set('payment_type', form.payment_type)
     if (form.status)       params.set('status',       form.status)
     if (form.bank_id)      params.set('bank_id',      form.bank_id)
@@ -148,8 +157,8 @@ onBeforeUnmount(() => {
                             <i class="bi bi-funnel me-1 mr-1"></i> Filter
                         </h6>
                     </div>
-                    <form @submit.prevent="filter" class="space-y-6">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
+                    <form @submit.prevent="filter" class="space-y-3">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
 
                             <!-- Purchase No -->
                             <div>
@@ -186,6 +195,19 @@ onBeforeUnmount(() => {
                                 />
                             </div>
 
+                            <!-- Vendor -->
+                            <div>
+                                <label class="block text-xs font-semibold text-gray-700 mb-1">Vendor</label>
+                                <select v-model="form.vendor_id"
+                                    class="w-full bg-color border border-indigo-200 placeholder-gray-400 text-gray-900 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm py-2 px-3"
+                                >
+                                    <option value="">All Vendors</option>
+                                    <option v-for="vendor in (vendors || [])" :key="vendor.id" :value="vendor.id">{{ vendor.name }}</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-end">
                             <!-- Payment Type -->
                             <div>
                                 <label class="block text-xs font-semibold text-gray-700 mb-1">Payment Type</label>
@@ -222,8 +244,10 @@ onBeforeUnmount(() => {
                                 </select>
                             </div>
 
-                            <!-- Buttons (always on the 3rd row) -->
-                            <div class="flex gap-2 md:col-span-3">
+                        </div>
+
+                        <!-- Buttons -->
+                        <div class="flex gap-2">
                                 <button
                                     type="submit"
                                     :disabled="form.processing"
@@ -238,7 +262,6 @@ onBeforeUnmount(() => {
                                 >
                                     Reset
                                 </button>
-                            </div>
                         </div>
                     </form>
                 </div>
@@ -300,10 +323,12 @@ onBeforeUnmount(() => {
                                 <div class="font-medium text-gray-900 text-center">{{ voucher.purchase_details_count }}</div>
                             </td>
                             <td class="px-4 py-2 border">
-                                <div class="font-medium text-gray-900">{{ voucher.currency }} {{ Number(voucher.total_amount) }}</div>
+                                <div class="font-medium text-gray-900">{{ voucher.currency }} {{ voucher.dual_currency_amount !== null ? Number(voucher.dual_currency_amount) : Number(voucher.total_amount) }}</div>
                                 <div class="font-medium text-gray-900" v-if="voucher.currency === 'USD'">
                                     {{ 'BDT' }} {{ Number(voucher.total_amount_bdt) }}<br>
-                                    Exchange Rate <br>{{ Number(voucher.exchange_rate) }} TK
+                                    <template v-if="voucher.exchange_rate !== null && voucher.exchange_rate !== ''">
+                                        Exchange Rate <br>{{ Number(voucher.exchange_rate) }} TK
+                                    </template>
                                 </div>
                             </td>
                             <td class="px-4 py-2 border">

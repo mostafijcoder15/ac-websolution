@@ -62,6 +62,7 @@ const form = useForm({
     total_amount: 0,
     currency: 'BDT',
     exchange_rate: '',
+    dual_currency_amount: '',
     total_amount_bdt: 0,
 
     bank_id: '',
@@ -107,6 +108,9 @@ const grandTotal = computed<number>(() => {
 });
 
 const grandTotalBDT = computed<number>(() => {
+    if (isDualCurrencyCard.value) {
+        return Number(grandTotal.value);
+    }
     if (form.currency === 'USD' && form.exchange_rate) {
         return Number(grandTotal.value) * Number(form.exchange_rate);
     }
@@ -168,6 +172,9 @@ const onPaymentTypeChange = () => {
 
     if (isDualCurrencyCard.value) {
         form.currency = 'USD';
+    } else {
+        form.dual_currency_amount = '';
+        form.clearErrors('dual_currency_amount');
     }
 
     if (form.bank_id && !availableBanks.value.some((b) => b.id === form.bank_id)) {
@@ -230,8 +237,9 @@ const submit = () => {
             toast.success('Purchase created successfully');
             form.reset();
         },
-        onError: () => {
-            toast.error('Please fix the errors');
+        onError: (errors) => {
+            const first = Object.values(errors)[0];
+            toast.error(first ? String(first) : 'Please fix the errors');
         },
     });
 };
@@ -355,12 +363,19 @@ const treeOptions = computed(() => {
                             <Label class="font-medium text-indigo-900">Purchase Type</Label>
                             <select
                                 v-model="form.item_type"
-                                class="bg-color rounded-md border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                @change="form.clearErrors('item_type')"
+                                :class="[
+                                    'bg-color rounded-md border px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm',
+                                    hasError('item_type')
+                                        ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                        : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500',
+                                ]"
                             >
                                 <option value="">-- Select --</option>
                                 <option value="Service">Service</option>
                                 <option value="Product">Product</option>
                             </select>
+                            <p v-if="form.errors.item_type" class="text-xs text-red-600">{{ form.errors.item_type }}</p>
                         </div>
 
                         <div class="grid gap-2">
@@ -380,6 +395,7 @@ const treeOptions = computed(() => {
                                     {{ vendor.name }}
                                 </option>
                             </select>
+                            <p v-if="form.errors.vendor_id" class="text-xs text-red-600">{{ form.errors.vendor_id }}</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -389,21 +405,34 @@ const treeOptions = computed(() => {
                                 ref="voucherDateInput"
                                 type="text"
                                 placeholder="Select purchase date"
-                                class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                                :class="[
+                                    'w-full rounded-md border bg-white px-3 py-2 text-sm text-gray-900 focus:ring-1',
+                                    hasError('voucher_date')
+                                        ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                        : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500',
+                                ]"
                             />
+                            <p v-if="form.errors.voucher_date" class="text-xs text-red-600">{{ form.errors.voucher_date }}</p>
                         </div>
 
                         <div class="grid gap-2">
                             <Label class="font-medium text-indigo-900">Payment Status</Label>
                             <select
                                 v-model="form.status"
-                                class="bg-color rounded-md border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                                @change="form.clearErrors('status')"
+                                :class="[
+                                    'bg-color rounded-md border px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm',
+                                    hasError('status')
+                                        ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                        : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500',
+                                ]"
                             >
                                 <option value="">-- Select Status --</option>
                                 <option value="pending">Pending</option>
                                 <option value="paid">Paid</option>
                                 <option value="partial">Partial</option>
                             </select>
+                            <p v-if="form.errors.status" class="text-xs text-red-600">{{ form.errors.status }}</p>
                         </div>
                     </div>
 
@@ -430,35 +459,67 @@ const treeOptions = computed(() => {
                                 <option value="Dual Currency Card (USD)">Dual Currency Card (USD)</option>
                                 <option value="Other">Other</option>
                             </select>
+                            <p v-if="form.errors.payment_type" class="text-xs text-red-600">{{ form.errors.payment_type }}</p>
                         </div>
 
                         <div class="grid gap-2">
                             <Label class="font-medium text-indigo-900">Currency</Label>
 
                             <!-- Dynamic grid -->
-                            <div class="grid gap-3" :class="form.currency === 'USD' ? 'grid-cols-2' : 'grid-cols-1'">
+                            <div class="grid gap-3" :class="isDualCurrencyCard ? 'grid-cols-3' : form.currency === 'USD' ? 'grid-cols-2' : 'grid-cols-1'">
                                 <!-- Currency -->
                                 <select
                                     v-model="form.currency"
                                     @change="onCurrencyChange"
                                     :disabled="isDualCurrencyCard"
-                                    class="bg-color rounded-md border border-indigo-200 px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:bg-gray-100"
+                                    :class="[
+                                        'bg-color rounded-md border px-3 py-2 text-gray-900 placeholder-gray-400 shadow-sm focus:ring-1 disabled:cursor-not-allowed disabled:bg-gray-100',
+                                        hasError('currency')
+                                            ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                            : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500',
+                                    ]"
                                 >
                                     <option value="BDT">BDT</option>
                                     <option value="USD">USD</option>
                                 </select>
 
+                                <!-- Dual Currency Amount -->
+                                <div v-if="isDualCurrencyCard" class="grid gap-1">
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        v-model.number="form.dual_currency_amount"
+                                        placeholder="Dual Currency Amount"
+                                        :class="[
+                                            'w-full rounded-md border bg-white px-3 py-2 text-sm text-gray-900 focus:ring-1',
+                                            hasError('dual_currency_amount')
+                                                ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                                : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500',
+                                        ]"
+                                    />
+                                    <p v-if="form.errors.dual_currency_amount" class="text-xs text-red-600">{{ form.errors.dual_currency_amount }}</p>
+                                </div>
+
                                 <!-- Exchange Rate -->
-                                <input
-                                    v-if="form.currency === 'USD'"
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    v-model.number="form.exchange_rate"
-                                    placeholder="Exchange Rate"
-                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
-                                />
+                                <div v-if="form.currency === 'USD'" class="grid gap-1">
+                                    <input
+                                        type="number"
+                                        step="0.01"
+                                        min="0"
+                                        v-model.number="form.exchange_rate"
+                                        placeholder="Exchange Rate"
+                                        :class="[
+                                            'w-full rounded-md border bg-white px-3 py-2 text-sm text-gray-900 focus:ring-1',
+                                            hasError('exchange_rate')
+                                                ? 'border-red-500 focus:border-red-500 focus:ring-red-500'
+                                                : 'border-indigo-200 focus:border-indigo-500 focus:ring-indigo-500',
+                                        ]"
+                                    />
+                                    <p v-if="form.errors.exchange_rate" class="text-xs text-red-600">{{ form.errors.exchange_rate }}</p>
+                                </div>
                             </div>
+                            <p v-if="form.errors.currency" class="text-xs text-red-600">{{ form.errors.currency }}</p>
                         </div>
                     </div>
 
@@ -487,6 +548,7 @@ const treeOptions = computed(() => {
                                     {{ bank.bank_name }}
                                 </option>
                             </select>
+                            <p v-if="form.errors.bank_id" class="text-xs text-red-600">{{ form.errors.bank_id }}</p>
                         </div>
 
                         <!-- Branch -->
@@ -503,12 +565,12 @@ const treeOptions = computed(() => {
                                     hasError('branch_id') ? 'border-red-500' : 'border-indigo-200',
                                 ]"
                             >
-                                >
                                 <option value="">-- Select Branch --</option>
                                 <option v-for="branch in branches.filter((b) => b.bank_id === form.bank_id)" :key="branch.id" :value="branch.id">
                                     {{ branch.name }} ({{ branch.account_holder_type }})
                                 </option>
                             </select>
+                            <p v-if="form.errors.branch_id" class="text-xs text-red-600">{{ form.errors.branch_id }}</p>
                         </div>
 
                         <!-- Account No (from branch) -->
@@ -523,6 +585,7 @@ const treeOptions = computed(() => {
                                     hasError('account_no') ? 'border border-red-500' : 'border border-indigo-200',
                                 ]"
                             />
+                            <p v-if="form.errors.account_no" class="text-xs text-red-600">{{ form.errors.account_no }}</p>
                         </div>
                     </div>
 
@@ -551,6 +614,7 @@ const treeOptions = computed(() => {
                                     {{ bank.bank_name }}
                                 </option>
                             </select>
+                            <p v-if="form.errors.mobile_bank_id" class="text-xs text-red-600">{{ form.errors.mobile_bank_id }}</p>
                         </div>
 
                         <!-- Mobile Account -->
@@ -577,6 +641,7 @@ const treeOptions = computed(() => {
                                     {{ account.bank_account_no }} ({{ account.account_type }})
                                 </option>
                             </select>
+                            <p v-if="form.errors.mobile_account_id" class="text-xs text-red-600">{{ form.errors.mobile_account_id }}</p>
                         </div>
 
                         <!-- Mobile Account Info -->
@@ -665,6 +730,9 @@ const treeOptions = computed(() => {
                                                 {{ billingCycleLabel(service.billing_cycle) }} )
                                             </option>
                                         </select>
+                                        <p v-if="form.errors[`items.${index}.service_id`]" class="mt-1 text-xs text-red-600">
+                                            {{ form.errors[`items.${index}.service_id`] }}
+                                        </p>
                                     </td>
 
                                     <!-- Qty -->
@@ -673,9 +741,15 @@ const treeOptions = computed(() => {
                                             type="number"
                                             min="1"
                                             v-model.number="row.quantity"
-                                            class="bg-white text-center text-black"
+                                            :class="[
+                                                'bg-white text-center text-black',
+                                                form.errors[`items.${index}.quantity`] ? 'border-red-500 focus:border-red-500' : '',
+                                            ]"
                                             style="background: white"
                                         />
+                                        <p v-if="form.errors[`items.${index}.quantity`]" class="mt-1 text-xs text-red-600">
+                                            {{ form.errors[`items.${index}.quantity`] }}
+                                        </p>
                                     </td>
 
                                     <!-- Unit Price -->
@@ -686,9 +760,15 @@ const treeOptions = computed(() => {
                                             step="0.01"
                                             placeholder="0.00"
                                             v-model.number="row.unit_price"
-                                            class="bg-white text-right text-black"
+                                            :class="[
+                                                'bg-white text-right text-black',
+                                                form.errors[`items.${index}.unit_price`] ? 'border-red-500 focus:border-red-500' : '',
+                                            ]"
                                             style="background: white"
                                         />
+                                        <p v-if="form.errors[`items.${index}.unit_price`]" class="mt-1 text-xs text-red-600">
+                                            {{ form.errors[`items.${index}.unit_price`] }}
+                                        </p>
                                     </td>
 
                                     <!-- Amount -->
@@ -715,13 +795,14 @@ const treeOptions = computed(() => {
                                 <tr class="border-t bg-slate-50">
                                     <td colspan="4" class="px-4 py-4 text-right font-semibold text-slate-700">Grand Total</td>
                                     <td colspan="2" class="px-4 py-4 text-left text-lg font-bold text-indigo-900">
-                                        {{ form.currency }} {{ grandTotal.toLocaleString() }}
+                                        {{ form.currency }} {{ (isDualCurrencyCard ? Number(form.dual_currency_amount || 0) : grandTotal).toLocaleString() }}
                                         <div v-if="form.currency === 'USD'" class="text-sm text-gray-500">≈ BDT {{ grandTotalBDT.toFixed(2) }}</div>
                                     </td>
                                 </tr>
                             </tfoot>
                         </table>
                     </div>
+                    <p v-if="form.errors.items" class="text-xs text-red-600">{{ form.errors.items }}</p>
 
                     <!-- Add Row -->
                     <div class="mt-4 flex justify-end">
@@ -753,19 +834,27 @@ const treeOptions = computed(() => {
                             <tbody>
                                 <tr v-for="(row, index) in form.jaccounts" :key="index" class="border-b hover:bg-slate-50">
                                     <td class="px-4 py-3">
-                                        <Treeselect
-                                            v-model="row.account_id"
-                                            :options="treeOptions"
-                                            :multiple="false"
-                                            :disable-branch-nodes="true"
-                                            :searchable="true"
-                                            :clearable="true"
-                                            :append-to-body="true"
-                                            :max-height="300"
-                                            :z-index="9999"
-                                            placeholder="Select Account"
-                                            class="journal-treeselect text-gray-900"
-                                        />
+                                        <div :class="form.errors[`jaccounts.${index}.account_id`] ? 'rounded-md ring-1 ring-red-500' : ''">
+                                            <Treeselect
+                                                v-model="row.account_id"
+                                                :options="treeOptions"
+                                                :multiple="false"
+                                                :disable-branch-nodes="true"
+                                                :searchable="true"
+                                                :clearable="true"
+                                                :append-to-body="true"
+                                                :max-height="300"
+                                                :z-index="9999"
+                                                placeholder="Select Account"
+                                                :class="[
+                                                    'journal-treeselect text-gray-900',
+                                                    form.errors[`jaccounts.${index}.account_id`] ? 'border-red-500' : '',
+                                                ]"
+                                            />
+                                        </div>
+                                        <p v-if="form.errors[`jaccounts.${index}.account_id`]" class="mt-1 text-xs text-red-600">
+                                            {{ form.errors[`jaccounts.${index}.account_id`] }}
+                                        </p>
                                     </td>
 
                                     <td class="px-4 py-3 text-right">
@@ -821,6 +910,7 @@ const treeOptions = computed(() => {
                             </tfoot>
                         </table>
                     </div>
+                    <p v-if="form.errors.jaccounts" class="text-xs text-red-600">{{ form.errors.jaccounts }}</p>
                     <!-- Add Row -->
                     <div class="mt-4 flex justify-end">
                         <button type="button" @click="addAccountRow" class="rounded-lg bg-red-600 px-4 py-2 text-white hover:bg-blue-900">

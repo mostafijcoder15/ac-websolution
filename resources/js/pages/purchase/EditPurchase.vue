@@ -59,7 +59,9 @@ const form = useForm({
     remarks: props.purchase.remarks ?? '',
 
     currency: props.purchase.currency ?? 'BDT',
-    exchange_rate: props.purchase.exchange_rate ?? null,
+    exchange_rate: props.purchase.exchange_rate !== null && props.purchase.exchange_rate !== '' ? Number(props.purchase.exchange_rate) : null,
+    dual_currency_amount:
+        props.purchase.dual_currency_amount !== null && props.purchase.dual_currency_amount !== '' ? Number(props.purchase.dual_currency_amount) : '',
 
     total_amount: 0,
     total_amount_bdt: 0,
@@ -111,6 +113,9 @@ const grandTotal = computed<number>(() => {
 });
 
 const grandTotalBDT = computed<number>(() => {
+    if (isDualCurrencyCard.value) {
+        return Number(grandTotal.value);
+    }
     if (form.currency === 'USD' && form.exchange_rate) {
         return Number(grandTotal.value) * Number(form.exchange_rate);
     }
@@ -172,6 +177,9 @@ const onPaymentTypeChange = () => {
 
     if (isDualCurrencyCard.value) {
         form.currency = 'USD';
+    } else {
+        form.dual_currency_amount = '';
+        form.clearErrors('dual_currency_amount');
     }
 
     if (form.bank_id && !availableBanks.value.some((b) => b.id === form.bank_id)) {
@@ -448,7 +456,7 @@ const treeOptions = computed(() => {
                             <Label class="font-medium text-indigo-900">Currency</Label>
 
                             <!-- Dynamic grid -->
-                            <div class="grid gap-3" :class="form.currency === 'USD' ? 'grid-cols-2' : 'grid-cols-1'">
+                            <div class="grid gap-3" :class="isDualCurrencyCard ? 'grid-cols-3' : form.currency === 'USD' ? 'grid-cols-2' : 'grid-cols-1'">
                                 <!-- Currency -->
                                 <select
                                     v-model="form.currency"
@@ -459,6 +467,17 @@ const treeOptions = computed(() => {
                                     <option value="BDT">BDT</option>
                                     <option value="USD">USD</option>
                                 </select>
+
+                                <!-- Dual Currency Amount -->
+                                <input
+                                    v-if="isDualCurrencyCard"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    v-model.number="form.dual_currency_amount"
+                                    placeholder="Dual Currency Amount"
+                                    class="w-full rounded-md border border-indigo-200 bg-white px-3 py-2 text-sm text-gray-900 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                                />
 
                                 <!-- Exchange Rate -->
                                 <input
@@ -728,7 +747,7 @@ const treeOptions = computed(() => {
                                 <tr class="border-t bg-slate-50">
                                     <td colspan="4" class="px-4 py-4 text-right font-semibold text-slate-700">Grand Total</td>
                                     <td colspan="2" class="px-4 py-4 text-left text-lg font-bold text-indigo-900">
-                                        {{ form.currency }} {{ grandTotal.toLocaleString() }}
+                                        {{ form.currency }} {{ (isDualCurrencyCard ? Number(form.dual_currency_amount || 0) : grandTotal).toLocaleString() }}
                                         <div v-if="form.currency === 'USD'" class="text-sm text-gray-500">≈ BDT {{ grandTotalBDT.toFixed(2) }}</div>
                                     </td>
                                 </tr>

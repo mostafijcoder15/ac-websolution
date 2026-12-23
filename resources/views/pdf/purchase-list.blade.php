@@ -63,9 +63,12 @@
                     <td>{{ \Carbon\Carbon::parse($v->voucher_date)->format('d-m-Y') }}</td>
                     <td class="center">{{ $v->purchaseDetails->count() }}</td>
                     <td class="right">
-                        {{ $v->currency }} {{ number_format($v->total_amount, 2) }}
+                        {{ $v->currency }} {{ number_format($v->dual_currency_amount ?? $v->total_amount, 2) }}
                         @if($v->currency === 'USD')
                             <div class="muted">BDT {{ number_format($v->total_amount_bdt, 2) }}</div>
+                            @if($v->exchange_rate)
+                                <div class="muted">Rate: {{ rtrim(rtrim(number_format($v->exchange_rate, 2, '.', ''), '0'), '.') }}</div>
+                            @endif
                         @endif
                     </td>
                     <td class="center">
