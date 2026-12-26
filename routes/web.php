@@ -39,6 +39,7 @@ use App\Http\Controllers\InvoiceServiceReportController;
 use App\Http\Controllers\ServiceReportController;
 use App\Http\Controllers\RemittanceReportController;
 use App\Http\Controllers\DomainHostingManagementController;
+use App\Http\Controllers\FreelancerController;
 
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -402,6 +403,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/payroll-report/employee/{employeeId}/tax-pdf', [PayrollReportController::class, 'downloadEmployeeTaxPdf'])->name('payroll-report.employee-tax-pdf');
     Route::get('/payroll-report/pf-pdf', [PayrollReportController::class, 'downloadPfPdf'])->name('payroll-report.pf-pdf');
     Route::get('/payroll-report/employee/{employeeId}/pf-pdf', [PayrollReportController::class, 'downloadEmployeePfPdf'])->name('payroll-report.employee-pf-pdf');
+
+    // Freelancer & Outsourcing Management
+    Route::prefix('freelancer')->name('freelancer.')->group(function () {
+        Route::get('/', [FreelancerController::class, 'index'])->name('index');
+        Route::get('/payment', [FreelancerController::class, 'payment'])->name('payment');
+        Route::post('/payment', [FreelancerController::class, 'paymentStore'])->name('payment.store');
+        Route::get('/payment-report', [FreelancerController::class, 'paymentReport'])->name('payment-report');
+        Route::get('/payment-report/pdf', [FreelancerController::class, 'paymentReportPdf'])->name('payment-report.pdf');
+        Route::get('/payment/{id}', [FreelancerController::class, 'paymentShow'])->name('payment.show');
+        Route::get('/payment/{id}/pdf', [FreelancerController::class, 'paymentDetailsPdf'])->name('payment.pdf');
+        Route::get('/payment/{id}/edit', [FreelancerController::class, 'editPayment'])->name('payment.edit');
+        Route::match(['put', 'post'], '/payment/{id}', [FreelancerController::class, 'updatePayment'])->name('payment.update');
+        Route::delete('/payment/{id}', [FreelancerController::class, 'destroyPayment'])->name('payment.delete');
+        Route::get('/{id}/payments', [FreelancerController::class, 'payments'])->name('payments');
+        Route::get('/{id}/payments/pdf', [FreelancerController::class, 'paymentsPdf'])->name('payments.pdf');
+        Route::post('/store', [FreelancerController::class, 'store'])->name('store');
+        Route::match(['put', 'post'], '/update/{id}', [FreelancerController::class, 'update'])->name('update');
+        Route::delete('/delete/{id}', [FreelancerController::class, 'destroy'])->name('delete');
+        Route::post('/toggle-status/{id}', [FreelancerController::class, 'toggleStatus'])->name('toggle-status');
+    });
 
 });
 

@@ -46,4 +46,37 @@ class JournalNoGenerator
             DB::statement("SELECT RELEASE_LOCK('journal_no_gen_{$prefix}')");
         }
     }
+
+    /**
+     * Get the next voucher number in simple prefix-number format.
+     *
+     * Usage: JournalNoGenerator::generateSimple('FP-2026', 3) => FP-2026-001
+     */
+    public static function generateSimple(string $prefix, int $pad = 3): string
+    {
+        $locked = DB::selectOne("SELECT GET_LOCK('journal_no_gen_{$prefix}', 5) as l")->l ?? 0;
+
+        if ($locked != 1) {
+            throw new \RuntimeException('Could not acquire journal number lock. Please try again.');
+        }
+
+        try {
+            $vouchers = JournalEntry::where('voucher_no', 'like', "{$prefix}-%")
+                ->pluck('voucher_no');
+
+            $lastNumber = 0;
+
+            foreach ($vouchers as $voucher) {
+                $parts = explode('-', $voucher);
+                $number = (int) end($parts);
+                if ($number > $lastNumber) {
+                    $lastNumber = $number;
+                }
+            }
+
+            return $prefix . '-' . str_pad(($lastNumber + 1), $pad, '0', STR_PAD_LEFT);
+        } finally {
+            DB::statement("SELECT RELEASE_LOCK('journal_no_gen_{$prefix}')");
+        }
+    }
 }

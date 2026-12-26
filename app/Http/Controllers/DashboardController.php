@@ -193,30 +193,21 @@ class DashboardController extends Controller
         // Domain / hosting expiries (next 60 days or already expired)
         $expiryLimit = $now->copy()->addDays(60);
         $expiringServices = DomainHostingManagement::all()
-            ->map(function (DomainHostingManagement $record) use ($now) {
-                $entries = collect($record->expiryEntries())
-                    ->filter(fn ($entry) => $entry['date'] !== null)
-                    ->sortBy(fn ($entry) => $entry['date']->timestamp);
-
-                $nearest = $entries->first();
-                if (! $nearest) {
-                    return null;
-                }
-
-                return [
-                    'id' => $record->id,
-                    'website_url' => $record->website_url,
-                    'client_name' => $record->client_name ?: $record->website_url,
-                    'label' => $nearest['label'],
-                    'service_type' => $record->service_type,
-                    'status' => $record->status,
-                    'expire_date' => $nearest['date']->toDateString(),
-                    'days_left' => (int) $now->copy()->startOfDay()->diffInDays($nearest['date']->copy()->startOfDay(), false),
-                ];
+            ->flatMap(function (DomainHostingManagement $record) use ($now, $expiryLimit) {
+                return collect($record->expiryEntries())
+                    ->filter(fn ($entry) => $entry['date'] !== null && $entry['date']->lte($expiryLimit))
+                    ->map(fn ($entry) => [
+                        'id' => $record->id,
+                        'website_url' => $record->website_url,
+                        'client_name' => $record->client_name ?: $record->website_url,
+                        'label' => $entry['label'],
+                        'service_type' => $record->service_type,
+                        'status' => $record->status,
+                        'expire_date' => $entry['date']->toDateString(),
+                        'days_left' => (int) $now->copy()->startOfDay()->diffInDays($entry['date']->copy()->startOfDay(), false),
+                    ]);
             })
-            ->filter(fn ($row) => $row !== null && Carbon::parse($row['expire_date'])->lte($expiryLimit))
             ->sortBy('expire_date')
-            ->take(5)
             ->values();
 
         // Overdue invoices: past due date, not draft/paid/cancelled, balance still open.

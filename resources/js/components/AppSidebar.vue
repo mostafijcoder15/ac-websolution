@@ -36,6 +36,7 @@ import {
     BriefcaseBusiness,
     FileText,
     Globe,
+    Wallet,
 
 } from 'lucide-vue-next';
 import AppLogo from './AppLogo.vue';
@@ -154,6 +155,31 @@ const mainNavItems: NavItem[] = [
         href: route('ledger_report'),
         icon: BarChart,
         matchPaths: ['/reports/ledger', '/reports/trial-balance', '/reports/profit-loss', '/reports/balance-sheet'],
+    },
+
+    // ── Freelancer & Outsourcing Management ─────────────────────────────
+    {
+        title: 'Freelancer & Outsourcing Management',
+        href: '#',
+        icon: BriefcaseBusiness,
+        children: [
+            {
+                title: 'Freelancer List',
+                href: route('freelancer.index'),
+                icon: FileBarChart,
+                exact: true,
+            },
+            {
+                title: 'Payment Freelancer',
+                href: route('freelancer.payment'),
+                icon: Wallet,
+            },
+            {
+                title: 'Freelancer Payment Report',
+                href: route('freelancer.payment-report'),
+                icon: FileText,
+            },
+        ],
     },
 
     // ── HR collapsible group ─────────────────────────────────────────────

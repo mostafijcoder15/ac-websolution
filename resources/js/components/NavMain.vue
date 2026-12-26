@@ -56,6 +56,9 @@ const matchesPath = (href: unknown): boolean => {
  * This keeps the sidebar item highlighted across all tab routes.
  */
 const isActive = (item: NavItem): boolean => {
+  if (item.exact) {
+    return currentPath() === toPath(item.href)
+  }
   if (matchesPath(item.href)) return true
   if (item.matchPaths?.length) {
     return item.matchPaths.some(p => {
@@ -123,7 +126,7 @@ watch(
             @click="toggleGroup(item.title)"
           >
             <component :is="item.icon" class="h-5 w-5 shrink-0" />
-            <span class="flex-1">{{ item.title }}</span>
+            <span class="min-w-0 flex-1 truncate">{{ item.title }}</span>
             <ChevronDown
               class="h-4 w-4 shrink-0 transition-transform duration-200"
               :class="openGroups[item.title] ? 'rotate-180' : ''"
@@ -156,7 +159,7 @@ watch(
                       : 'text-white/70 hover:bg-white/10 hover:text-white'"
                   >
                     <component :is="child.icon" class="h-4 w-4 shrink-0" />
-                    <span>{{ child.title }}</span>
+                    <span class="truncate">{{ child.title }}</span>
                   </Link>
                 </SidebarMenuSubButton>
               </SidebarMenuSubItem>
@@ -179,7 +182,7 @@ watch(
                 : 'text-white/80 hover:bg-white/10 hover:text-white'"
             >
               <component :is="item.icon" class="h-5 w-5 shrink-0" />
-              <span>{{ item.title }}</span>
+              <span class="truncate">{{ item.title }}</span>
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>

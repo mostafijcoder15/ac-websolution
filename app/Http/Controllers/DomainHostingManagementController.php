@@ -21,17 +21,6 @@ class DomainHostingManagementController extends Controller
     ];
 
     /**
-     * ANSI CASE (works on MySQL and SQLite) giving the nearest expiry date of a
-     * record, or NULL when neither service has one. Used for ordering only.
-     */
-    private const NEXT_EXPIRY_SQL = 'CASE
-        WHEN domain_expire_date IS NULL THEN hosting_expire_date
-        WHEN hosting_expire_date IS NULL THEN domain_expire_date
-        WHEN domain_expire_date < hosting_expire_date THEN domain_expire_date
-        ELSE hosting_expire_date
-    END';
-
-    /**
      * The PDF always carries the full set of columns.
      */
     private const PDF_COLUMNS = [
@@ -60,8 +49,7 @@ class DomainHostingManagementController extends Controller
                         ->whereYear('sent_at', now()->year)
                         ->whereMonth('sent_at', now()->month),
             ])
-            ->orderByRaw('(' . self::NEXT_EXPIRY_SQL . ') IS NULL')
-            ->orderByRaw(self::NEXT_EXPIRY_SQL)
+            ->orderBy('id', 'asc')
             ->paginate(100)
             ->withQueryString();
 
@@ -81,8 +69,7 @@ class DomainHostingManagementController extends Controller
     public function downloadPdf(Request $request)
     {
         $records = $this->filteredRecords($request)
-            ->orderByRaw('(' . self::NEXT_EXPIRY_SQL . ') IS NULL')
-            ->orderByRaw(self::NEXT_EXPIRY_SQL)
+            ->orderBy('id', 'asc')
             ->get();
 
         $pdf = Pdf::loadView('pdf.domain-hosting-list', [

@@ -577,7 +577,7 @@ const quickActions = [
                             Manage →
                         </Link>
                     </div>
-                    <div class="divide-y divide-slate-50">
+                    <div class="max-h-[300px] divide-y divide-slate-50 overflow-y-auto">
                         <p v-if="expiringServices.length === 0" class="px-5 py-8 text-center text-sm text-slate-400">
                             No domain or hosting expiry in the next 60 days.
                         </p>
